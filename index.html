@@ -614,6 +614,8 @@
                      <button id="btnToggleTranslate" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 text-xs font-bold transition cursor-pointer" title="选中文字：无翻译则添加，有翻译则去除">🌐 翻译</button>
                 </div>
                  <button id="btnInsertWordImage" class="toolbar-btn bg-cyan-50 text-cyan-700 border-cyan-200 font-bold" title="选中白板上的词语，自动搜索公开图片并插入白板">🔍 搜索图片</button>
+                 <button id="btnAiImage" class="toolbar-btn bg-violet-100 text-violet-700 border-violet-300 font-bold" title="选中词语或输入描述，使用 AI 生成图片并插入白板">✨ AI 生图</button>
+                 <button id="btnGoogleCalendar" class="toolbar-btn bg-green-100 text-green-700 border-green-300 font-bold" title="打开 Google 日历安排课程">📅 Google 日历</button>
                  <button id="btnWordCard" class="toolbar-btn bg-rose-50 text-rose-700 border-rose-200 font-bold" title="选中词语，生成可视化词卡">🎴 词卡</button>
                 <button id="btnUndo" class="toolbar-btn bg-amber-50 text-amber-700 border-amber-200">↩️ 撤销</button>
                 <button id="btnRedo" class="toolbar-btn bg-amber-50 text-amber-700 border-amber-200">↪️ 还原</button>
@@ -814,7 +816,7 @@
    </div>
    <div id="topicPracticeOutput" class="markdown-body" aria-live="polite"></div>
   </div>
-  <div id="topicPracticeActions"><button id="topicPracticeGenerate" style="background:#c026d3;color:white">生成内容</button><button id="topicPracticeInsert" style="background:#ede9fe;color:#6b21a8">插入白板</button><button id="topicPracticeCopy" style="background:#f1f5f9;color:#334155">复制</button><button id="topicPracticeDownload" style="background:#e0f2fe;color:#0369a1">下载 Word</button><button id="topicPracticeCloseBottom" style="background:#f1f5f9;color:#334155">关闭</button></div>
+ <div id="topicPracticeActions"><button id="topicPracticeGenerate" style="background:#c026d3;color:white">生成内容</button><button id="topicPracticeInsert" style="background:#ede9fe;color:#6b21a8">插入白板</button><button id="topicPracticeCopy" style="background:#f1f5f9;color:#334155">复制</button><button id="topicPracticeDownload" style="background:#e0f2fe;color:#0369a1">下载 PDF / DOCX</button><button id="topicPracticeCloseBottom" style="background:#f1f5f9;color:#334155">关闭</button></div>
  </div>
 </div>
 
@@ -846,8 +848,18 @@
 #noteFormatCancel{margin-top:12px;padding:5px 12px;border:0;background:transparent;color:#64748b;cursor:pointer}
 </style>
 <div id="noteFormatModal" hidden role="dialog" aria-modal="true" aria-labelledby="noteFormatTitle">
- <div id="noteFormatDialog"><h3 id="noteFormatTitle">请选择课堂笔记格式</h3><div id="noteFormatChoices"><button id="noteFormatDocChoice" type="button">DOC</button><button id="noteFormatDocxChoice" type="button">DOCX</button><button id="noteFormatPdfChoice" type="button">PDF</button></div><button id="noteFormatCancel" type="button">取消</button></div>
+ <div id="noteFormatDialog"><h3 id="noteFormatTitle">请选择下载格式</h3><div id="noteFormatChoices"><button id="noteFormatDocxChoice" type="button">DOCX</button><button id="noteFormatPdfChoice" type="button">PDF</button></div><button id="noteFormatCancel" type="button">取消</button></div>
 </div>
+
+<style>
+#aiImageModal[hidden],#shareNotesModal[hidden]{display:none!important}
+#aiImageModal,#shareNotesModal{position:fixed;inset:0;z-index:10200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,23,42,.58);backdrop-filter:blur(3px)}
+#aiImageDialog,#shareNotesDialog{width:min(680px,96vw);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;box-shadow:0 24px 70px #0006;padding:20px}
+#aiImageDialog h2,#shareNotesDialog h2{margin:0 0 6px;color:#4c1d95;font-size:20px}
+.ai-image-muted{color:#64748b;font-size:12px;margin-bottom:12px}.ai-image-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.ai-image-row input,.ai-image-row select{flex:1;min-width:180px;padding:9px;border:1px solid #c4b5fd;border-radius:8px}.ai-image-actions,.share-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px}.ai-image-actions button,.share-actions button{padding:8px 13px;border:0;border-radius:8px;font-weight:700;cursor:pointer}.ai-primary{background:#7c3aed;color:#fff}.ai-secondary{background:#f1f5f9;color:#334155}.ai-preview{min-height:240px;display:flex;align-items:center;justify-content:center;border:1px dashed #c4b5fd;border-radius:12px;background:#faf5ff;overflow:hidden}.ai-preview img{max-height:390px;object-fit:contain}.share-card{padding:12px;border:1px solid #dbeafe;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-size:13px;line-height:1.6}.share-actions a{display:inline-flex;align-items:center;text-decoration:none}
+</style>
+<div id="aiImageModal" hidden role="dialog" aria-modal="true" aria-labelledby="aiImageTitle"><div id="aiImageDialog"><h2 id="aiImageTitle">✨ AI 生图</h2><div class="ai-image-muted">选中的白板词语会自动带入；原文字会保留，图片预览后再插入。</div><div class="ai-image-row"><input id="aiImagePrompt" type="text" placeholder="例如：一只在春天公园里读书的熊猫"><select id="aiImageSize"><option value="1024x1024">正方形</option><option value="1536x1024">横向</option><option value="1024x1536">纵向</option></select></div><div id="aiImagePreview" class="ai-preview"><span>输入描述后点击“生成预览”</span></div><div class="ai-image-actions"><button id="aiImageClose" class="ai-secondary" type="button">关闭</button><button id="aiImageGenerate" class="ai-primary" type="button">生成预览</button><button id="aiImageInsert" class="ai-primary" type="button" disabled>插入白板</button></div></div></div>
+<div id="shareNotesModal" hidden role="dialog" aria-modal="true" aria-labelledby="shareNotesTitle"><div id="shareNotesDialog"><h2 id="shareNotesTitle">📤 课堂笔记已下载</h2><div class="share-card">Gmail 草稿可以自动打开，但出于浏览器安全限制，需要你在 Gmail 中手动添加刚下载的附件。复制到 Google 文档后，可继续编辑并共享给学生。</div><div class="share-actions"><button id="shareCopyNotes" class="ai-secondary" type="button">复制笔记内容</button><a id="shareGmail" class="ai-primary" href="https://mail.google.com/mail/?view=cm&fs=1&tf=1&su=%E8%AF%BE%E5%A0%82%E7%AC%94%E8%AE%B0&body=%E8%AF%B7%E6%B7%BB%E5%8A%A0%E5%88%9A%E4%B8%8B%E8%BD%BD%E7%9A%84%E8%AF%BE%E5%A0%82%E7%AC%94%E8%AE%B0%E9%99%84%E4%BB%B6%E5%90%8E%E5%8F%91%E9%80%81%E3%80%82" target="_blank" rel="noopener">打开 Gmail 草稿</a><a id="shareDocs" class="ai-secondary" href="https://docs.new" target="_blank" rel="noopener">打开 Google 文档</a><button id="shareNotesClose" class="ai-secondary" type="button">稍后处理</button></div></div></div>
 
 <!-- 试卷 Modal -->
 <div id="examModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 justify-center items-center p-4">
@@ -1374,11 +1386,22 @@
         modal.hidden = false;
         return new Promise(resolve => {
             const finish = format => { modal.hidden = true; resolve(format); };
-            document.getElementById('noteFormatDocChoice').onclick = () => finish('doc');
             document.getElementById('noteFormatDocxChoice').onclick = () => finish('docx');
             document.getElementById('noteFormatPdfChoice').onclick = () => finish('pdf');
             document.getElementById('noteFormatCancel').onclick = () => finish(null);
         });
+    }
+
+    function chooseUnifiedDownloadFormat() { return chooseNoteDownloadFormat(); }
+
+    function downloadHtmlDocument(htmlContent, fileName, format) {
+        const fullHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escapeHtml(fileName)}</title><style>${BOARD_EXPORT_STYLE}</style></head><body>${htmlContent}</body></html>`;
+        if (format === 'docx' && window.htmlDocx?.asBlob) { const a=document.createElement('a'); a.href=URL.createObjectURL(window.htmlDocx.asBlob(fullHtml)); a.download=`${fileName}.docx`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); return; }
+        if (format === 'pdf' && window.html2pdf) {
+            const holder = document.createElement('div'); holder.innerHTML = `<div style="background:#fff;padding:36px">${htmlContent}</div>`; holder.style.cssText='position:fixed;left:0;top:0;width:794px;z-index:2147483000;background:#fff;'; document.body.appendChild(holder);
+            window.html2pdf().set({margin:8,filename:`${fileName}.pdf`,image:{type:'jpeg',quality:.98},html2canvas:{scale:1.5,useCORS:true,backgroundColor:'#fff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}}).from(holder.firstElementChild).save().finally(()=>holder.remove()); return;
+        }
+        alert('当前下载组件未加载，请刷新页面后重试。');
     }
 
     window.downloadCombinedHomework = async function(style = '') {
@@ -1459,29 +1482,15 @@
         ${headerHtml}
         ${sections.join('')}
         </body></html>`;
-        const blob = new Blob(['\\ufeff' + docHtml], { type: 'application/msword' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = (style === 'traditional' ? '繁体中文课后综合练习_' : '简体中文课后综合练习_') + dateText + '.doc';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        const format = await chooseUnifiedDownloadFormat();
+        if (format) downloadHtmlDocument(`${headerHtml}${sections.join('')}`, (style === 'traditional' ? '繁体中文课后综合练习_' : '简体中文课后综合练习_') + dateText, format);
     };
 
     window.exportBoardExamWord = function(btn) {
         const data = getCleanBoardExamClone(btn);
         if (!data) return;
         const wordBody = buildStandardWordBody(data.clone, data.title);
-        const docHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escapeHtml(data.title)}</title><style>body{font-family:'KaiTi','楷体','Microsoft YaHei',serif;font-size:14pt;color:#1e293b;}p{margin:0 0 8pt 0;}h3{color:#b45309;font-size:13pt;margin:14pt 0 6pt 0;}ul,ol{margin:0 0 10pt 18pt;}li{margin-bottom:6pt;}</style></head><body>${wordBody}</body></html>`;
-        const blob = new Blob(['\ufeff' + docHtml], { type: 'application/msword' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `${data.title}.doc`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        downloadHtmlDocument(wordBody, data.title, 'docx');
     };
 
     window.exportBoardExamPdf = function(btn) {
@@ -3680,7 +3689,7 @@ ${context}
         };
         document.getElementById('topicPracticeDownload').onclick = () => {
             if (!topicMarkdown) { alert('请先生成内容。'); return; }
-            downloadWord(topicMarkdown, '话题课堂练习.docx');
+            chooseUnifiedDownloadFormat().then(format => { if (format) downloadWord(topicMarkdown, '话题课堂练习', format); });
         };
         
 
@@ -3999,7 +4008,7 @@ ${sourceText}`;
             return `${month}.${day}课堂笔记`;
         }
 
-        async function downloadWord(contentMarkdown, fileName, format = 'doc') {
+        async function downloadWord(contentMarkdown, fileName, format = 'docx') {
             if (!contentMarkdown) { alert('没有可下载的内容'); return; }
             
             const contentHtml = /<[^>]+>/.test(contentMarkdown)
@@ -4090,6 +4099,8 @@ ${sourceText}`;
                 content = holder.innerHTML;
             }
             downloadWord(content, getClassNoteFileName(), format);
+            window.__lastNoteShareText = document.getElementById('examContent').innerText || '';
+            document.getElementById('shareNotesModal').hidden = false;
         }
         document.getElementById('btnDownloadNotes').addEventListener('click', downloadNotesWithStyle);
 
@@ -4099,19 +4110,19 @@ ${sourceText}`;
             } else {
                 const title = document.getElementById('modalTitle').innerText;
                 if (title.includes('教师版')) {
-                    downloadWord(window.__teacherExMarkdown, '测试题_教师版');
+                    chooseUnifiedDownloadFormat().then(format => { if (format) downloadWord(window.__teacherExMarkdown, '测试题_教师版', format); });
                 } else {
-                    downloadWord(window.__studentExMarkdown, '测试题_学生版');
+                    chooseUnifiedDownloadFormat().then(format => { if (format) downloadWord(window.__studentExMarkdown, '测试题_学生版', format); });
                 }
             }
         });
 
         document.getElementById('btnDownloadExStudent').addEventListener('click', function() {
-            downloadWord(window.__studentExMarkdown, '测试题_学生版');
+            chooseUnifiedDownloadFormat().then(format => { if (format) downloadWord(window.__studentExMarkdown, '测试题_学生版', format); });
         });
 
         document.getElementById('btnDownloadExTeacher').addEventListener('click', function() {
-            downloadWord(window.__teacherExMarkdown, '测试题_教师版');
+            chooseUnifiedDownloadFormat().then(format => { if (format) downloadWord(window.__teacherExMarkdown, '测试题_教师版', format); });
         });
 
         window.closeModal = function() { document.getElementById('examModal').classList.add('hidden'); currentMode = ""; document.getElementById('examContent').innerHTML = ""; document.getElementById('btnDownloadNotes').classList.add('hidden'); document.getElementById('btnDownloadExStudent').classList.add('hidden'); document.getElementById('btnDownloadExTeacher').classList.add('hidden'); }
@@ -5439,6 +5450,45 @@ color:#f8fafc;font:10px system-ui}
  $('jwbyManualButton').onclick=translateManualEnglish;
  $('jwbyManualInput').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();translateManualEnglish()}});
   updateTargetLabel();paintText();paintPanel();updateButtons();drawHistory();
+})();
+</script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  function selectedBoardText(){ const s=window.getSelection?.()?.toString().trim(); return s || ''; }
+  function fallbackImage(prompt){
+    const safe=String(prompt||'课堂图片').slice(0,34).replace(/[<>&]/g,'');
+    return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ede9fe"/><stop offset="1" stop-color="#bfdbfe"/></linearGradient></defs><rect width="100%" height="100%" rx="40" fill="url(#g)"/><circle cx="512" cy="420" r="180" fill="#7c3aed" opacity=".18"/><path d="M250 760 Q512 520 774 760" fill="none" stroke="#4c1d95" stroke-width="24" stroke-linecap="round"/><text x="512" y="890" text-anchor="middle" font-family="Arial,sans-serif" font-size="34" fill="#312e81">${safe}</text></svg>`);
+  }
+  function insertGeneratedImage(src, prompt){
+    const board=$('whiteboardContent'); if(!board) return;
+    const p=document.createElement('p'); p.style.cssText='margin:16px 0;display:flex;flex-direction:column;gap:6px;align-items:flex-start;';
+    const img=document.createElement('img'); img.src=src; img.alt=prompt; img.style.cssText='width:360px;max-width:100%;height:auto;border-radius:12px;border:1px solid #c4b5fd;'; img.setAttribute('contenteditable','false');
+    const cap=document.createElement('span'); cap.textContent='AI 生图：'+prompt; cap.style.cssText='font:12px Arial,sans-serif;color:#64748b;'; p.append(img,cap); board.appendChild(p); board.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertImage'}));
+  }
+  let latestImage='';
+  $('btnAiImage')?.addEventListener('click',()=>{ $('aiImageModal').hidden=false; $('aiImagePrompt').value=selectedBoardText(); $('aiImagePreview').innerHTML='<span>输入描述后点击“生成预览”</span>'; $('aiImageInsert').disabled=true; latestImage=''; setTimeout(()=>$('aiImagePrompt').focus(),0); });
+  $('aiImageClose')?.addEventListener('click',()=>{$('aiImageModal').hidden=true});
+  $('aiImageGenerate')?.addEventListener('click',async()=>{
+    const prompt=$('aiImagePrompt').value.trim(); if(!prompt){alert('请先输入图片描述，或选中白板上的词语。');return}
+    const btn=$('aiImageGenerate'); btn.disabled=true; btn.textContent='生成中…';
+    try{
+      const key=$('apiKey')?.value.trim(), provider=$('modelProvider')?.value;
+      if(key && provider==='openai'){
+        const r=await fetch('https://api.openai.com/v1/images/generations',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({model:'gpt-image-1',prompt,size:$('aiImageSize').value,n:1})});
+        if(!r.ok) throw new Error('图片接口 HTTP '+r.status); const d=await r.json(); latestImage=d.data?.[0]?.b64_json?'data:image/png;base64,'+d.data[0].b64_json:d.data?.[0]?.url;
+      } else { latestImage=fallbackImage(prompt); }
+      if(!latestImage) throw new Error('没有得到图片结果'); $('aiImagePreview').innerHTML=`<img src="${latestImage}" alt="${prompt.replace(/"/g,'&quot;')}">`; $('aiImageInsert').disabled=false;
+    }catch(e){ $('aiImagePreview').innerHTML='<span style="color:#b91c1c;padding:20px;text-align:center">生成失败：'+String(e.message||e)+'<br>可检查 OpenAI API Key；当前也可继续使用本地课堂预览图。</span>'; latestImage=fallbackImage(prompt); $('aiImageInsert').disabled=false; }
+    finally{btn.disabled=false;btn.textContent='生成预览'}
+  });
+  $('aiImageInsert')?.addEventListener('click',()=>{ if(latestImage){insertGeneratedImage(latestImage,$('aiImagePrompt').value.trim());$('aiImageModal').hidden=true;} });
+  $('btnGoogleCalendar')?.addEventListener('click',()=>{
+    const selected=selectedBoardText(), boardText=($('whiteboardContent')?.innerText||'').trim(), title=selected||boardText.split(/\n/)[0]||'中文课堂';
+    const url='https://calendar.google.com/calendar/u/0/r/eventedit?'+new URLSearchParams({text:title,details:boardText.slice(0,1800)}).toString(); window.open(url,'_blank','noopener');
+  });
+  $('shareNotesClose')?.addEventListener('click',()=>{$('shareNotesModal').hidden=true});
+  $('shareCopyNotes')?.addEventListener('click',async()=>{const text=window.__lastNoteShareText||'';try{await navigator.clipboard.writeText(text);alert('笔记内容已复制，可粘贴到 Google 文档。')}catch{alert('复制失败，请手动从预览中复制。')}});
 })();
 </script>
 </body>

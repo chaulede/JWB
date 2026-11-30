@@ -3529,7 +3529,7 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
         next.onclick = () => { if (index+1 < deck.length) { index++; showCard(); } };
         bookSelect.onchange = selectBook; lessonSelect.onchange = selectLesson;
 
-        const topicModal = document.getElementById('topicPracticeModal');
+              const topicModal = document.getElementById('topicPracticeModal');
         const topicInput = document.getElementById('topicPracticeInput');
         const topicType = document.getElementById('topicPracticeType');
         const topicUseBoard = document.getElementById('topicUseBoard');
@@ -3537,6 +3537,67 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
         const topicShowEnglish = document.getElementById('topicShowEnglish');
         const topicOutput = document.getElementById('topicPracticeOutput');
         let topicMarkdown = '';
+        let topicResultMode = '';
+        const formatDialogueQuestions = (markdown, { showPinyin, showEnglish }) => {
+          const languageLabel = /(?:\*\*|__)?(中文|Chinese|拼音|Pinyin|英文|英语|English)(?:\*\*|__)?[ \t]*[:：](?:\*\*|__)?/gi;
+          const languageOrder = { 中文: 0, chinese: 0, 拼音: 1, pinyin: 1, 英文: 2, 英语: 2, english: 2 };
+          const comparable = text => text.normalize('NFKC').replace(/\*\*|__|\s/gu, '');
+          const speakerLine = text => text.replace(/\*\*|__/g, '').match(/^[^:：]{1,40}[:：]\s*(.*)$/);
+          const output = [];
+          let lastUtterance = '';
+          let pendingSpeaker = -1;
+
+          for (const line of markdown.split(/\r?\n/)) {
+            const prefix = line.match(/^[ \t]*(?:(?:[-+*]|\d+[.)])[ \t]+)?/)[0];
+            const content = line.slice(prefix.length);
+            if (!content.trim()) {
+              output.push(line);
+              continue;
+            }
+
+            const fields = [];
+            for (const match of content.matchAll(languageLabel)) {
+              const order = languageOrder[match[1].toLowerCase()];
+              if (!fields.length) {
+                const speaker = speakerLine(content.slice(0, match.index).trimEnd());
+                if (match.index !== 0 && !(order === 0 && speaker?.[1] === '')) continue;
+              } else if (!/[\s。！？!?]/.test(content[match.index - 1] ?? '') || order <= fields.at(-1).order) {
+                continue;
+              }
+              fields.push({ order, start: match.index, end: match.index + match[0].length });
+            }
+            if (!fields.length) {
+              const speech = speakerLine(content.trimEnd());
+              lastUtterance = speech ? comparable(speech[1]) : '';
+              pendingSpeaker = speech?.[1] === '' ? output.length : -1;
+              output.push(line);
+              continue;
+            }
+
+            const inlineSpeaker = content.slice(0, fields[0].start).trimEnd();
+            const kept = fields.flatMap(({ order, end }, index) => {
+              const text = content.slice(end, fields[index + 1]?.start).trim();
+              if ((order === 0 && !inlineSpeaker && lastUtterance && comparable(text) === lastUtterance) ||
+                  (order === 1 && !showPinyin) || (order === 2 && !showEnglish)) return [];
+              return text ? [{ order, text }] : [];
+            });
+            lastUtterance = '';
+            if (inlineSpeaker || (pendingSpeaker !== -1 && kept[0]?.order === 0)) {
+              const chinese = kept[0]?.order === 0 ? kept.shift().text : '';
+              if (inlineSpeaker) {
+                output.push((prefix + inlineSpeaker + ' ' + chinese).trimEnd());
+              } else {
+                output.length = pendingSpeaker + 1;
+                output[pendingSpeaker] = output[pendingSpeaker].trimEnd() + ' ' + chinese;
+              }
+              lastUtterance = comparable(chinese);
+            }
+            pendingSpeaker = -1;
+            const continuationIndent = inlineSpeaker ? ' '.repeat(prefix.length) : prefix.replace(/[-+*][ \t]+$/, '');
+            for (const { text } of kept) output.push(continuationIndent + text);
+          }
+          return output.join('\n');
+        };
         function topicTypeInstruction(type) {
             return {
                 dialogue: '生成一组适合课堂角色扮演的情景对话。每个角色的每一句话必须按以下 Markdown 列表格式分三行：- 中文：……；- 拼音：……；- 英文：……。角色名单独一行。对话自然，留出学生回答或替换词语的练习位置。',
@@ -3546,8 +3607,11 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             }[type] || '';
         }
         function renderTopicOutput() {
-            const html = (typeof marked !== 'undefined') ? marked.parse(topicMarkdown) : escapeHtml(topicMarkdown).replace(/\n/g,'<br>');
+            const combined = topicResultMode === 'dialogue_questions';
+            const previewMarkdown = combined ? visibleTopicMarkdown() : topicMarkdown;
+            const html = (typeof marked !== 'undefined') ? marked.parse(previewMarkdown, combined ? { breaks: true } : undefined) : escapeHtml(previewMarkdown).replace(/\n/g,'<br>');
             topicOutput.innerHTML = html;
+            if (combined) return;
             topicOutput.querySelectorAll('li,p,div').forEach(node => {
                 const text = node.textContent.trim().replace(/^[-*]\s*/, '');
                 if (/^(拼音|Pinyin)\s*[:：]/i.test(text)) node.classList.add('topic-pinyin');
@@ -3557,6 +3621,9 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             topicOutput.classList.toggle('topic-hide-english', !topicShowEnglish.checked);
         }
         function visibleTopicMarkdown() {
+            if (topicResultMode === 'dialogue_questions') {
+                return formatDialogueQuestions(topicMarkdown, { showPinyin: topicShowPinyin.checked, showEnglish: topicShowEnglish.checked });
+            }
             return topicMarkdown.split('\n').filter(line => {
                 if (!topicShowPinyin.checked && /^\s*(?:[-*]\s*)?(?:拼音|Pinyin)\s*[:：]/i.test(line)) return false;
                 if (!topicShowEnglish.checked && /^\s*(?:[-*]\s*)?(?:英文|English|英语)\s*[:：]/i.test(line)) return false;
@@ -3576,9 +3643,10 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
                 coreVocabs.length ? `【必须练习的核心词汇】${coreVocabs.join('、')}` : '',
                 boardText ? `【白板内容】\n${boardText}` : ''
             ].filter(Boolean).join('\n');
+            const mode = topicType.value;
             const prompt = `你是一名经验丰富的国际中文教师。请根据下面的课堂信息设计可直接使用的中文教学材料。
 ${context}
-【输出形式】${topicTypeInstruction(topicType.value)}
+【输出形式】${topicTypeInstruction(mode)}
 【教学要求】
 1. 内容要围绕主题，难度适合白板内容显示的学习者；不要脱离主题堆砌词语。
 2. 如果提供了核心词汇，尽可能自然地全部使用，并在最后列出“本次使用的核心词汇”。
@@ -3587,6 +3655,7 @@ ${context}
 5. 只输出 Markdown 正文，不要说明你是 AI，也不要输出 JSON。`;
             try {
                 topicMarkdown = await callAI(prompt, '你是专业的国际中文课程设计教师，输出内容要准确、实用、适合课堂互动。');
+                topicResultMode = mode;
                 renderTopicOutput();
             } catch (error) {
                 topicMarkdown = '';
@@ -3605,12 +3674,9 @@ ${context}
             if (!topicMarkdown) { alert('请先生成内容。'); return; }
             if (whiteboard.innerText.trim() && whiteboard.innerHTML !== '<p><br></p>') whiteboard.insertAdjacentHTML('beforeend','<hr style="border:1px dashed #cbd5e1;margin:24px 0;">');
             const visibleMarkdown = visibleTopicMarkdown();
-            whiteboard.insertAdjacentHTML('beforeend', (typeof marked !== 'undefined') ? marked.parse(visibleMarkdown) : '<p>'+escapeHtml(visibleMarkdown).replace(/\n/g,'<br>')+'</p>');
+            const options = topicResultMode === 'dialogue_questions' ? { breaks: true } : undefined;
+            whiteboard.insertAdjacentHTML('beforeend', (typeof marked !== 'undefined') ? marked.parse(visibleMarkdown, options) : '<p>'+escapeHtml(visibleMarkdown).replace(/\n/g,'<br>')+'</p>');
             saveHistoryImmediate(); closeTopicPractice();
-        };
-        document.getElementById('topicPracticeCopy').onclick = async () => {
-            if (!topicMarkdown) { alert('请先生成内容。'); return; }
-            try { await navigator.clipboard.writeText(topicMarkdown); alert('已复制生成内容。'); } catch { alert('复制失败，请手动选择内容复制。'); }
         };
         document.getElementById('topicPracticeDownload').onclick = () => {
             if (!topicMarkdown) { alert('请先生成内容。'); return; }

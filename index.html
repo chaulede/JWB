@@ -3875,12 +3875,36 @@ ${sourceText}`;
             }
         });
 
-        document.getElementById('btnGenEx').addEventListener('click', function() {
-            const isTeacher = confirm("请选择要生成的版本：\n\n点击【确定】生成 教师版 (含答案解析)\n点击【取消】生成 学生版 (无答案)");
-            setTimeout(() => {
-                generateExamPaper(isTeacher);
-            }, 100);
-        });
+        const questionGeneratorUrl = 'https://chaulede.github.io/ST1/';
+        function openQuestionGeneratorFromBoard() {
+            const sourceText = String(whiteboard.innerText || '').trim();
+            const coreVocabs = getCoreVocabularies();
+            if (!sourceText) {
+                alert('白板上还没有可读取的文字内容，请先输入课文、词汇或课堂笔记。');
+                return;
+            }
+            const generator = window.open(questionGeneratorUrl, 'jwbQuestionGenerator', 'width=1440,height=950,resizable=yes,scrollbars=yes');
+            if (!generator) {
+                alert('浏览器拦截了试题生成器窗口，请允许弹出窗口后重试。');
+                return;
+            }
+            const payload = {
+                type: 'jwb-board-content',
+                source: 'JWB 白板',
+                text: sourceText,
+                words: coreVocabs,
+                sentAt: Date.now()
+            };
+            let attempts = 0;
+            const send = () => {
+                if (generator.closed || attempts++ > 24) return;
+                try { generator.postMessage(payload, 'https://chaulede.github.io'); } catch (_) {}
+                if (!generator.closed && attempts <= 24) setTimeout(send, 250);
+            };
+            send();
+        }
+
+        document.getElementById('btnGenEx').addEventListener('click', openQuestionGeneratorFromBoard);
 
         async function generateExamPaper(isTeacher) {
             const apiKey = apiKeyInput.value.trim(); 

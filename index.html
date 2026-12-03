@@ -2443,7 +2443,7 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             saveHistoryDebounced();
         }
 
-        // 退格：光标紧跟在"字+拼音"之后时，一次删掉整个 ruby（不用先删零宽空格）
+        // 退格：在注音锚点处只删除前一个字符；即使历史 ruby 包含多个字，也拆开后逐字删除。
         whiteboard.addEventListener('keydown', function(e) {
             if (e.key !== 'Backspace' || e.isComposing || e.keyCode === 229) return;
             const sel = window.getSelection();
@@ -2455,7 +2455,19 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
                 const prev = node.previousSibling;
                 if (prev && prev.nodeType === 1 && prev.tagName === 'RUBY') {
                     e.preventDefault();
-                    prev.remove();
+                    const base = Array.from(prev.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent);
+                    const chars = Array.from(base ? base.textContent : '');
+                    if (chars.length > 1) {
+                        chars.pop();
+                        prev.replaceWith(buildPinyinFragment(chars.join('')));
+                    } else {
+                        prev.remove();
+                    }
+                    const nextRange = document.createRange();
+                    nextRange.setStart(node, Math.min(r.startOffset, node.length));
+                    nextRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(nextRange);
                     saveHistoryDebounced();
                 }
             }
@@ -2490,8 +2502,8 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             saveHistoryDebounced();
         });
 
-        // 带拼音标注的段落末尾，原生 ArrowRight 有时会把光标绕回该段开头。
-        // 在段落末尾拦截这一次移动；段落内部及普通文本仍由浏览器正常处理。
+        // 带拼音标注的段落末尾，原生 ArrowRight 有时会绕回该段开头。
+        // 将光标明确移到段落之后，让方向键沿页面阅读方向继续前进。
         whiteboard.addEventListener('keydown', function(e) {
             if (e.key !== 'ArrowRight' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
             const selection = window.getSelection();
@@ -2511,6 +2523,16 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             if (tail.toString().replace(/[\\s\\u200B\\uFEFF]/g, '')) return;
 
             e.preventDefault();
+            const nextBlock = paragraph.nextElementSibling;
+            const nextRange = document.createRange();
+            if (nextBlock && whiteboard.contains(nextBlock) && !nextBlock.closest('[contenteditable="false"]')) {
+                nextRange.setStart(nextBlock, 0);
+            } else {
+                nextRange.setStartAfter(paragraph);
+            }
+            nextRange.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(nextRange);
         });
 
         // ====== 边打边注音模式结束 ======

@@ -2520,7 +2520,7 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             const tail = document.createRange();
             tail.setStart(range.startContainer, range.startOffset);
             tail.setEnd(paragraph, paragraph.childNodes.length);
-            if (tail.toString().replace(/[\\s\\u200B\\uFEFF]/g, '')) return;
+            if (tail.toString().replace(/[\s\u200B\uFEFF]/g, '')) return;
 
             e.preventDefault();
             const nextBlock = paragraph.nextElementSibling;

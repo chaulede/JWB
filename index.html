@@ -588,7 +588,7 @@
                 <button id="btnAutoPinyinMode" class="toolbar-btn bg-slate-100 text-slate-700 border-slate-300 font-bold" title="开启后，打字上屏自动带拼音">🔤 边打边注音: 关</button>
                 <button id="btnToggleUnderline" class="toolbar-btn bg-blue-50 text-blue-700 border-blue-200 font-bold" title="选中文字：无下划线则标注，有下划线则去除"><u>U</u> 核心词汇</button>
                 <!-- 新增：一键撤销所有拼音和翻译 -->
-                <button id="btnRemoveAllPinyinTrans" class="toolbar-btn bg-red-50 text-red-700 border-red-200 font-bold" title="一键移除白板上所有的拼音和翻译标注">🧹 清除拼音/翻译</button>
+                <button id="btnRemoveAllPinyinTrans" class="toolbar-btn bg-red-50 text-red-700 border-red-200 font-bold" title="一键清除白板上的拼音、翻译和图片">🧹 清除拼音翻译图片</button>
                 <!-- 打开字帖生成器按钮 -->
                 <button id="btnOpenWorksheet" class="toolbar-btn bg-indigo-100 text-indigo-700 border-indigo-300 font-bold">📄 字帖</button>
                 <!-- 新增：根据标记直接挖空生成试题 -->
@@ -4312,13 +4312,14 @@ ${sourceText}`;
 
             const pinyinNodes = whiteboardEl.querySelectorAll('ruby, .pinyin-inline-table');
             const transNodes = whiteboardEl.querySelectorAll('.english-line');
+            const imageNodes = Array.from(whiteboardEl.querySelectorAll('img'));
 
-            if (pinyinNodes.length === 0 && transNodes.length === 0) {
-                alert('白板上没有可清除的拼音或翻译标注。');
+            if (pinyinNodes.length === 0 && transNodes.length === 0 && imageNodes.length === 0) {
+                alert('白板上没有可清除的拼音、翻译或图片。');
                 return;
             }
 
-            if (!confirm(`确定要移除白板上全部标注吗？\n\n将移除：\n· 拼音标注 ${pinyinNodes.length} 处\n· 翻译标注 ${transNodes.length} 处\n\n（文字本身会保留，其他手写内容和图片不受影响）`)) {
+            if (!confirm(`确定要清除白板上的拼音、翻译和图片吗？\n\n将清除：\n· 拼音标注 ${pinyinNodes.length} 处\n· 翻译标注 ${transNodes.length} 处\n· 图片 ${imageNodes.length} 张\n\n（文字和其他手写内容会保留；图片可通过“撤销”恢复）`)) {
                 return;
             }
 
@@ -4349,6 +4350,14 @@ ${sourceText}`;
 
             whiteboardEl.querySelectorAll('.english-line').forEach(node => node.remove());
 
+            imageNodes.forEach(img => {
+                if (!img.isConnected) return;
+                const wrapper = img.closest('.resizable-img-wrapper, .ppt-image-object');
+                const generatedCard = img.closest('p');
+                const target = wrapper || (generatedCard && generatedCard.querySelectorAll('img').length === 1 && generatedCard.textContent.trim().startsWith('AI 生图：') ? generatedCard : img);
+                target.remove();
+            });
+
             whiteboardEl.querySelectorAll('div').forEach(div => {
                 if (!div.textContent.trim() && div.querySelectorAll('img, table, ruby, .core-vocab').length === 0) {
                     if (div.children.length === 0 || (div.children.length === 1 && div.children[0].tagName === 'BR')) {
@@ -4359,7 +4368,7 @@ ${sourceText}`;
 
             saveHistoryImmediate();
             setTimeout(resizeCanvas, 100);
-            alert('✅ 已清除白板上所有拼音和翻译标注（文字内容已保留，可通过“撤销”恢复）。');
+            alert('✅ 已清除白板上的拼音、翻译和图片（文字及其他手写内容已保留，可通过“撤销”恢复）。');
         });
 
         document.getElementById('btnClozeTest').addEventListener('click', function() {

@@ -2502,34 +2502,73 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             saveHistoryDebounced();
         });
 
-        // 带拼音标注的段落末尾，原生 ArrowRight 有时会绕回该段开头。
-        // 将光标明确移到段落之后，让方向键沿页面阅读方向继续前进。
+        function isSkippableCaretText(node) {
+            return !node || node.nodeType !== Node.TEXT_NODE ||
+                !!(node.parentElement && node.parentElement.closest('rt, .py-top, script, style, [contenteditable="false"]'));
+        }
+
+        function firstVisibleCaretPosition(root) {
+            if (!root) return null;
+            if (root.nodeType === Node.TEXT_NODE && isSkippableCaretText(root)) return null;
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+                acceptNode: node => isSkippableCaretText(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+            });
+            let textNode = root.nodeType === Node.TEXT_NODE ? root : walker.nextNode();
+            while (textNode) {
+                let offset = 0;
+                while (offset < textNode.length && /[\u200B\uFEFF]/.test(textNode.data.charAt(offset))) offset++;
+                if (offset < textNode.length) return { node: textNode, offset };
+                textNode = walker.nextNode();
+            }
+            return null;
+        }
+
+        function nextVisibleCaretPosition(container, offset) {
+            if (container.nodeType === Node.TEXT_NODE && !isSkippableCaretText(container)) {
+                let nextOffset = Math.min(offset, container.length);
+                if (nextOffset < container.length) {
+                    const codePoint = container.data.codePointAt(nextOffset);
+                    nextOffset += codePoint > 0xFFFF ? 2 : 1;
+                    while (nextOffset < container.length && /[\u200B\uFEFF]/.test(container.data.charAt(nextOffset))) nextOffset++;
+                    if (nextOffset < container.length) return { node: container, offset: nextOffset };
+                }
+            }
+
+            let sibling = container.nodeType === Node.TEXT_NODE
+                ? container.nextSibling
+                : container.childNodes[Math.max(0, offset)] || null;
+            let ancestor = container.nodeType === Node.TEXT_NODE ? container.parentNode : container;
+            while (!sibling && ancestor && ancestor !== whiteboard) {
+                sibling = ancestor.nextSibling;
+                ancestor = ancestor.parentNode;
+            }
+            while (sibling && whiteboard.contains(sibling)) {
+                const position = firstVisibleCaretPosition(sibling);
+                if (position) return position;
+                const exhausted = sibling;
+                sibling = exhausted.nextSibling;
+                ancestor = exhausted.parentNode;
+                while (!sibling && ancestor && ancestor !== whiteboard) {
+                    sibling = ancestor.nextSibling;
+                    ancestor = ancestor.parentNode;
+                }
+            }
+            return null;
+        }
+
+        // 注音会生成多个 ruby/rt 节点。按白板文字顺序移动一个字符，跳过拼音标记，避免浏览器把光标绕回上一段。
         whiteboard.addEventListener('keydown', function(e) {
             if (e.key !== 'ArrowRight' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
             const selection = window.getSelection();
             if (!selection || !selection.isCollapsed || selection.rangeCount === 0) return;
             const range = selection.getRangeAt(0);
             if (!whiteboard.contains(range.startContainer)) return;
-
-            const startElement = range.startContainer.nodeType === Node.TEXT_NODE
-                ? range.startContainer.parentElement
-                : range.startContainer;
-            const paragraph = startElement && startElement.closest('p, li, h1, h2, h3, h4, h5, h6, blockquote');
-            if (!paragraph || !whiteboard.contains(paragraph) || !paragraph.querySelector('ruby, .pinyin-inline-table')) return;
-
-            const tail = document.createRange();
-            tail.setStart(range.startContainer, range.startOffset);
-            tail.setEnd(paragraph, paragraph.childNodes.length);
-            if (tail.toString().replace(/[\s\u200B\uFEFF]/g, '')) return;
-
+            if (!whiteboard.querySelector('ruby, .pinyin-inline-table')) return;
+            const nextPosition = nextVisibleCaretPosition(range.startContainer, range.startOffset);
             e.preventDefault();
-            const nextBlock = paragraph.nextElementSibling;
+            if (!nextPosition) return;
             const nextRange = document.createRange();
-            if (nextBlock && whiteboard.contains(nextBlock) && !nextBlock.closest('[contenteditable="false"]')) {
-                nextRange.setStart(nextBlock, 0);
-            } else {
-                nextRange.setStartAfter(paragraph);
-            }
+            nextRange.setStart(nextPosition.node, nextPosition.offset);
             nextRange.collapse(true);
             selection.removeAllRanges();
             selection.addRange(nextRange);

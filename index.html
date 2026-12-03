@@ -2533,7 +2533,6 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
                     if (nextOffset < container.length) return { node: container, offset: nextOffset };
                 }
             }
-
             let sibling = container.nodeType === Node.TEXT_NODE
                 ? container.nextSibling
                 : container.childNodes[Math.max(0, offset)] || null;
@@ -2556,15 +2555,72 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             return null;
         }
 
-        // 注音会生成多个 ruby/rt 节点。按白板文字顺序移动一个字符，跳过拼音标记，避免浏览器把光标绕回上一段。
+        function lastVisibleCaretPosition(root) {
+            if (!root) return null;
+            if (root.nodeType === Node.TEXT_NODE && isSkippableCaretText(root)) return null;
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+                acceptNode: node => isSkippableCaretText(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+            });
+            let textNode = root.nodeType === Node.TEXT_NODE ? root : walker.nextNode();
+            let lastPosition = null;
+            while (textNode) {
+                let offset = textNode.length;
+                while (offset > 0 && /[\u200B\uFEFF]/.test(textNode.data.charAt(offset - 1))) offset--;
+                if (offset > 0) lastPosition = { node: textNode, offset };
+                textNode = walker.nextNode();
+            }
+            return lastPosition;
+        }
+
+        function previousVisibleCaretPosition(container, offset) {
+            if (container.nodeType === Node.TEXT_NODE && !isSkippableCaretText(container)) {
+                let previousOffset = Math.min(offset, container.length);
+                while (previousOffset > 0) {
+                    let start = previousOffset - 1;
+                    const code = container.data.charCodeAt(start);
+                    if (code >= 0xDC00 && code <= 0xDFFF && start > 0) {
+                        const previous = container.data.charCodeAt(start - 1);
+                        if (previous >= 0xD800 && previous <= 0xDBFF) start--;
+                    }
+                    if (!/[\u200B\uFEFF]/.test(container.data.slice(start, previousOffset))) {
+                        return { node: container, offset: start };
+                    }
+                    previousOffset = start;
+                }
+            }
+            let sibling = container.nodeType === Node.TEXT_NODE
+                ? container.previousSibling
+                : container.childNodes[Math.min(offset, container.childNodes.length) - 1] || null;
+            let ancestor = container.nodeType === Node.TEXT_NODE ? container.parentNode : container;
+            while (!sibling && ancestor && ancestor !== whiteboard) {
+                sibling = ancestor.previousSibling;
+                ancestor = ancestor.parentNode;
+            }
+            while (sibling && whiteboard.contains(sibling)) {
+                const position = lastVisibleCaretPosition(sibling);
+                if (position) return position;
+                const exhausted = sibling;
+                sibling = exhausted.previousSibling;
+                ancestor = exhausted.parentNode;
+                while (!sibling && ancestor && ancestor !== whiteboard) {
+                    sibling = ancestor.previousSibling;
+                    ancestor = ancestor.parentNode;
+                }
+            }
+            return null;
+        }
+
+        // 注音会生成多个 ruby/rt 节点。左右键按白板文字顺序移动一个字符，跳过拼音标记。
         whiteboard.addEventListener('keydown', function(e) {
-            if (e.key !== 'ArrowRight' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+            if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
             const selection = window.getSelection();
             if (!selection || !selection.isCollapsed || selection.rangeCount === 0) return;
             const range = selection.getRangeAt(0);
             if (!whiteboard.contains(range.startContainer)) return;
             if (!whiteboard.querySelector('ruby, .pinyin-inline-table')) return;
-            const nextPosition = nextVisibleCaretPosition(range.startContainer, range.startOffset);
+            const nextPosition = e.key === 'ArrowRight'
+                ? nextVisibleCaretPosition(range.startContainer, range.startOffset)
+                : previousVisibleCaretPosition(range.startContainer, range.startOffset);
             e.preventDefault();
             if (!nextPosition) return;
             const nextRange = document.createRange();

@@ -2530,7 +2530,7 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
                     const codePoint = container.data.codePointAt(nextOffset);
                     nextOffset += codePoint > 0xFFFF ? 2 : 1;
                     while (nextOffset < container.length && /[\u200B\uFEFF]/.test(container.data.charAt(nextOffset))) nextOffset++;
-                    if (nextOffset < container.length) return { node: container, offset: nextOffset };
+                    return { node: container, offset: nextOffset };
                 }
             }
             let sibling = container.nodeType === Node.TEXT_NODE
@@ -2543,7 +2543,7 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             }
             while (sibling && whiteboard.contains(sibling)) {
                 const position = firstVisibleCaretPosition(sibling);
-                if (position) return position;
+                if (position) return nextVisibleCaretPosition(position.node, position.offset) || position;
                 const exhausted = sibling;
                 sibling = exhausted.nextSibling;
                 ancestor = exhausted.parentNode;
@@ -2598,7 +2598,7 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             }
             while (sibling && whiteboard.contains(sibling)) {
                 const position = lastVisibleCaretPosition(sibling);
-                if (position) return position;
+                if (position) return previousVisibleCaretPosition(position.node, position.offset) || position;
                 const exhausted = sibling;
                 sibling = exhausted.previousSibling;
                 ancestor = exhausted.parentNode;

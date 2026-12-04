@@ -5058,18 +5058,25 @@ ruby rt { user-select: none; -webkit-user-select: none; pointer-events: none; }
         }
       }
       e.preventDefault(); e.stopImmediatePropagation();
+      let caretNode = node, caretOff = off;
       if (isRuby) {
         const base = baseTextOf(prev);
         const chars = Array.from(base ? base.nodeValue.replace(/\u200B/g, '') : '');
-        if (chars.length > 1) prev.replaceWith(buildFrag(chars.slice(0, -1).join('')));
-        else prev.remove();
+        if (chars.length > 1) {
+          const remainder = buildFrag(chars.slice(0, -1).join(''));
+          const lastInserted = remainder.lastChild;
+          prev.replaceWith(remainder);
+          if (node.nodeType === 1 && lastInserted && lastInserted.parentNode === node) {
+            caretOff = Array.from(node.childNodes).indexOf(lastInserted) + 1;
+          }
+        } else prev.remove();
       } else {
         const rows = Array.from(prev.rows || []);
-        let lastColumn = Math.max(-1, ...rows.map(row => row.cells.length - 1));
+        const lastColumn = Math.max(-1, ...rows.map(row => row.cells.length - 1));
         if (lastColumn >= 0) rows.forEach(row => { if (row.cells[lastColumn]) row.deleteCell(lastColumn); });
         if (!prev.querySelector('td,th')) prev.remove();
       }
-      try { sel.collapse(node, off); } catch (_) {}
+      try { sel.collapse(caretNode, caretOff); } catch (_) {}
       saveHist();
     }
   }, true);

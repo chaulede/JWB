@@ -5044,7 +5044,9 @@ ruby rt { user-select: none; -webkit-user-select: none; pointer-events: none; }
       while (isZW(next)) next = next.nextSibling;
       if (next && next.nodeType === 3) {
         const punctuation = next.nodeValue.match(/^(\u200B*)([，。！？；：、,.!?;:])/);
-        if (punctuation && (node.nodeType !== 3 || off <= punctuation[1].length)) {
+        const prefixToCaret = node.nodeType === 3 ? node.nodeValue.slice(0, off) : '';
+        const atRubyEndAnchor = node.nodeType === 3 && prefixToCaret.length > 0 && prefixToCaret.replace(/\u200B/g, '') === '';
+        if (punctuation && (node.nodeType !== 3 || atRubyEndAnchor || off <= punctuation[1].length)) {
           e.preventDefault(); e.stopImmediatePropagation();
           next.nodeValue = next.nodeValue.slice(0, punctuation[1].length)
             + next.nodeValue.slice(punctuation[0].length);
@@ -5054,7 +5056,10 @@ ruby rt { user-select: none; -webkit-user-select: none; pointer-events: none; }
         }
       }
       e.preventDefault(); e.stopImmediatePropagation();
-      prev.remove();
+      const base = baseTextOf(prev);
+      const chars = Array.from(base ? base.nodeValue : '');
+      if (chars.length > 1) prev.replaceWith(buildFrag(chars.slice(0, -1).join('')));
+      else prev.remove();
       try { sel.collapse(node, off); } catch (_) {}
       saveHist();
     }

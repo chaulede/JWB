@@ -5044,7 +5044,7 @@ ruby rt { user-select: none; -webkit-user-select: none; pointer-events: none; }
       while (isZW(next)) next = next.nextSibling;
       if (next && next.nodeType === 3) {
         const punctuation = next.nodeValue.match(/^(\u200B*)([，。！？；：、,.!?;:])/);
-        if (punctuation && off <= punctuation[1].length) {
+        if (punctuation && (node.nodeType !== 3 || off <= punctuation[1].length)) {
           e.preventDefault(); e.stopImmediatePropagation();
           next.nodeValue = next.nodeValue.slice(0, punctuation[1].length)
             + next.nodeValue.slice(punctuation[0].length);

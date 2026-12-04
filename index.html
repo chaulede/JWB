@@ -5037,6 +5037,22 @@ ruby rt { user-select: none; -webkit-user-select: none; pointer-events: none; }
       prev = node.childNodes[off - 1] || null;
     }
     if (prev && prev.nodeType === 1 && prev.tagName === 'RUBY') {
+      // 光标视觉上落在注音字后的标点前时，退格应删标点，不能把前面的 ruby 注音块整体删掉。
+      let next = node.nodeType === 3
+        ? (off < node.nodeValue.length ? node : node.nextSibling)
+        : (node.childNodes[off] || null);
+      while (isZW(next)) next = next.nextSibling;
+      if (next && next.nodeType === 3) {
+        const punctuation = next.nodeValue.match(/^(\u200B*)([，。！？；：、,.!?;:])/);
+        if (punctuation && off <= punctuation[1].length) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          next.nodeValue = next.nodeValue.slice(0, punctuation[1].length)
+            + next.nodeValue.slice(punctuation[0].length);
+          try { sel.collapse(node, off); } catch (_) {}
+          saveHist();
+          return;
+        }
+      }
       e.preventDefault(); e.stopImmediatePropagation();
       prev.remove();
       try { sel.collapse(node, off); } catch (_) {}

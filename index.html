@@ -294,11 +294,11 @@
         border: none;
     }
     .pinyin-inline-table .py-top {
-        font-size: 0.75em; 
-        font-family: 'Arial', sans-serif;
-        letter-spacing: normal;
-        color: #1d4ed8;
-        font-weight: bold;
+        font-size: 0.55em;
+        font-family: 'Helvetica Neue', 'PingFang SC', Arial, sans-serif;
+        letter-spacing: 0.02em;
+        color: #2563eb;
+        font-weight: 600;
         white-space: nowrap;
         display: block;
         transform: translateY(2px);
@@ -308,10 +308,10 @@
         display: block;
     }
     
-    ruby { ruby-align: center; ruby-position: over; margin: 0 0.06em; white-space: nowrap; user-select: text; -webkit-user-select: text; }
+    ruby { ruby-align: center; ruby-position: over; margin: 0 0.08em; white-space: nowrap; user-select: text; -webkit-user-select: text; }
     /* 选词时仅选择汉字底字，避免拼音 rt 参与鼠标命中与文本选区 */
     ruby rt { user-select: none; -webkit-user-select: none; pointer-events: none; }
-    rt { font-size: 0.75em !important; color: #1d4ed8 !important; font-family: Arial, sans-serif !important; font-weight: bold !important; letter-spacing: normal; line-height: 1; }
+    rt { font-size: 0.55em !important; color: #2563eb !important; font-family: 'Helvetica Neue', 'PingFang SC', Arial, sans-serif !important; font-weight: 600 !important; letter-spacing: 0.02em; line-height: 1.05; }
     
         .english-line { display: block !important; font-size: 0.85em !important; color: #64748b; font-family: 'KaiTi', '楷体', 'STKaiti', 'Kaiti SC', 'Songti SC', 'Microsoft YaHei', serif; font-style: italic; border-left: 3px solid #cbd5e1; padding-left: 8px; margin: 8px 0 20px 0 !important; line-height: 1.4 !important; width: 100%; }
     /* 行内译文（词语翻译用，不换行） */
@@ -328,9 +328,23 @@
     }
     .toolbar-btn { font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; padding: 6px 10px; background-color: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; color: #334155; cursor: pointer; font-weight: 500; transition: all 0.2s; }
     .toolbar-btn:hover { background-color: #e2e8f0; }
-    .font-color-btn { display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; min-width: 27px; border-radius: 6px; cursor: pointer; border: 1.5px solid rgba(148,163,184,.55); padding: 0; flex-shrink: 0; background: #fff; transition: all .15s; }
-    .font-color-btn span { font-weight: 800; font-size: 18px; line-height: 1; font-family: Georgia, 'Times New Roman', serif; }
-    .font-color-btn:hover { transform: scale(1.1); border-color: #334155; }
+    .font-color-picker { position: relative; display: inline-flex; align-items: center; }
+    .font-color-btn { display: inline-flex; align-items: center; justify-content: center; gap: 2px; height: 27px; min-width: 36px; border-radius: 6px; cursor: pointer; border: 1.5px solid rgba(148,163,184,.55); padding: 0 5px; flex-shrink: 0; background: #fff; transition: all .15s; }
+    .font-color-btn span.fc-letter { font-weight: 800; font-size: 17px; line-height: 1; font-family: Georgia, 'Times New Roman', serif; border-bottom: 3px solid currentColor; padding-bottom: 1px; }
+    .font-color-btn span.fc-arrow { font-size: 10px; color: #475569; line-height: 1; }
+    .font-color-btn:hover { border-color: #334155; background: #f8fafc; }
+    .font-color-popover { position: absolute; top: calc(100% + 6px); left: 0; z-index: 200; width: 212px; padding: 10px; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16); }
+    .font-color-popover.hidden { display: none !important; }
+    .font-color-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .font-color-swatch { width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid rgba(15, 23, 42, 0.15); cursor: pointer; transition: transform .12s, box-shadow .12s; padding: 0; }
+    .font-color-swatch:hover { transform: scale(1.14); box-shadow: 0 2px 6px rgba(0,0,0,0.2); border-color: #1e293b; }
+    .font-color-swatch.active { outline: 2px solid #2563eb; outline-offset: 1px; }
+    .font-color-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0; }
+    .font-color-custom-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #334155; font-weight: 600; cursor: pointer; padding: 3px 6px; border-radius: 6px; background: #f1f5f9; }
+    .font-color-custom-label:hover { background: #e2e8f0; }
+    .font-color-custom-label input[type="color"] { width: 18px; height: 18px; border: none; padding: 0; background: transparent; cursor: pointer; }
+    .font-color-reset-btn { font-size: 12px; color: #475569; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: #f8fafc; border: 1px solid #cbd5e1; cursor: pointer; }
+    .font-color-reset-btn:hover { background: #e2e8f0; color: #0f172a; }
     .btn-draw-active { background-color: #3b82f6 !important; color: white !important; border-color: #2563eb !important; }
     #drawToolbar { display: none; position: absolute; top: 80px; left: 50%; transform: translateX(-50%); background: white; padding: 8px 16px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); z-index: 100; align-items: center; gap: 12px; border: 1px solid #e2e8f0; flex-wrap: wrap; }
     .inline-flex { display: inline-flex !important; }
@@ -578,9 +592,16 @@
                 <span class="mx-1 text-slate-300">|</span>
                 <button id="btnBold" class="toolbar-btn font-bold" style="font-family: serif;">B</button>
                  <button id="btnFormatPainter" class="toolbar-btn bg-yellow-50 text-yellow-700 border-yellow-200 font-bold" title="先选中有样式的文字，点击后再选目标文字">🖌️ 格式刷</button>
-                <div class="inline-flex items-center gap-1 bg-slate-100 border border-slate-300 rounded-lg px-2 py-1" title="字体颜色">
-                    <button type="button" id="btnFontColor" class="font-color-btn" style="color:#ec4899" data-color="#ec4899" title="点击切换字体颜色：粉色"><span>A</span></button>
+                <div class="font-color-picker inline-flex items-center gap-1 bg-slate-100 border border-slate-300 rounded-lg px-2 py-1" id="fontColorPickerWrap" title="字体颜色">
+                    <button type="button" id="btnFontColor" class="font-color-btn" style="color:#ef4444" data-color="#ef4444" title="点击打开调色板选择字体颜色"><span class="fc-letter">A</span><span class="fc-arrow">▾</span></button>
                     <button type="button" id="btnClearFontColor" class="toolbar-btn font-bold" title="恢复选中文字的默认颜色">A</button>
+                    <div id="fontColorPopover" class="font-color-popover hidden" role="dialog" aria-label="字体颜色调色板">
+                        <div class="font-color-grid" id="fontColorGrid"></div>
+                        <div class="font-color-footer">
+                            <label class="font-color-custom-label" title="自定义任意颜色">🎨 自定义<input type="color" id="fontColorCustomInput" value="#ef4444"></label>
+                            <button type="button" id="btnPaletteResetColor" class="font-color-reset-btn">恢复默认</button>
+                        </div>
+                    </div>
                 </div>
                 <span class="mx-1 text-slate-300">|</span>
                 <button id="btnDraw" class="toolbar-btn bg-slate-100 text-slate-700 border-slate-300 font-bold">✏️ 电子教鞭</button>
@@ -2793,26 +2814,102 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             saveHistoryImmediate();
         }
 
-        const fontColors = [
-            { color: '#ec4899', name: '粉色' },
-            { color: '#f97316', name: '橙色' },
+        const paletteColors = [
+            { color: '#000000', name: '纯黑' },
+            { color: '#334155', name: '深灰' },
+            { color: '#64748b', name: '中灰' },
+            { color: '#991b1b', name: '深红' },
             { color: '#ef4444', name: '红色' },
+            { color: '#ec4899', name: '粉色' },
+            { color: '#ea580c', name: '深橙' },
+            { color: '#f97316', name: '橙色' },
+            { color: '#eab308', name: '明黄' },
+            { color: '#166534', name: '墨绿' },
             { color: '#16a34a', name: '绿色' },
+            { color: '#10b981', name: '翠绿' },
+            { color: '#0f766e', name: '深青' },
             { color: '#06b6d4', name: '青色' },
+            { color: '#0284c7', name: '天蓝' },
+            { color: '#1d4ed8', name: '深蓝' },
             { color: '#2563eb', name: '蓝色' },
             { color: '#9333ea', name: '紫色' }
         ];
+        const fontColorPickerWrap = document.getElementById('fontColorPickerWrap');
         const fontColorButton = document.getElementById('btnFontColor');
-        let fontColorIndex = 0;
-        fontColorButton.addEventListener('mousedown', e => e.preventDefault());
-        fontColorButton.addEventListener('click', () => {
-            const selectedColor = fontColors[fontColorIndex];
-            applyTextColor(selectedColor.color);
-            fontColorIndex = (fontColorIndex + 1) % fontColors.length;
-            const nextColor = fontColors[fontColorIndex];
-            fontColorButton.dataset.color = nextColor.color;
-            fontColorButton.style.color = nextColor.color;
-            fontColorButton.title = '点击切换字体颜色：' + nextColor.name;
+        const fontColorPopover = document.getElementById('fontColorPopover');
+        const fontColorGrid = document.getElementById('fontColorGrid');
+        const fontColorCustomInput = document.getElementById('fontColorCustomInput');
+        const btnPaletteResetColor = document.getElementById('btnPaletteResetColor');
+        let savedColorRange = null;
+
+        function saveSelectionForColor() {
+            const sel = window.getSelection();
+            if (sel && sel.rangeCount > 0 && !sel.isCollapsed && whiteboard.contains(sel.anchorNode)) {
+                savedColorRange = sel.getRangeAt(0).cloneRange();
+            } else {
+                savedColorRange = null;
+            }
+        }
+
+        function restoreSelectionForColor() {
+            if (!savedColorRange) return;
+            const sel = window.getSelection();
+            if (!sel) return;
+            sel.removeAllRanges();
+            sel.addRange(savedColorRange);
+        }
+
+        function chooseAndApplyFontColor(color, name = '') {
+            fontColorButton.dataset.color = color;
+            fontColorButton.style.color = color;
+            fontColorCustomInput.value = color;
+            fontColorButton.title = name ? `字体颜色：${name}（点击打开调色板）` : '点击打开调色板选择字体颜色';
+            fontColorGrid.querySelectorAll('.font-color-swatch').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.color.toLowerCase() === color.toLowerCase());
+            });
+            restoreSelectionForColor();
+            applyTextColor(color);
+            fontColorPopover.classList.add('hidden');
+        }
+
+        paletteColors.forEach(item => {
+            const swatch = document.createElement('button');
+            swatch.type = 'button';
+            swatch.className = 'font-color-swatch' + (item.color === '#ef4444' ? ' active' : '');
+            swatch.style.backgroundColor = item.color;
+            swatch.dataset.color = item.color;
+            swatch.title = item.name;
+            swatch.addEventListener('mousedown', e => e.preventDefault());
+            swatch.addEventListener('click', (e) => {
+                e.stopPropagation();
+                chooseAndApplyFontColor(item.color, item.name);
+            });
+            fontColorGrid.appendChild(swatch);
+        });
+
+        fontColorButton.addEventListener('mousedown', e => {
+            e.preventDefault();
+            saveSelectionForColor();
+        });
+        fontColorButton.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fontColorPopover.classList.toggle('hidden');
+        });
+        fontColorCustomInput.addEventListener('mousedown', saveSelectionForColor);
+        fontColorCustomInput.addEventListener('input', (e) => {
+            chooseAndApplyFontColor(e.target.value, '自定义');
+        });
+        btnPaletteResetColor.addEventListener('mousedown', e => e.preventDefault());
+        btnPaletteResetColor.addEventListener('click', (e) => {
+            e.stopPropagation();
+            restoreSelectionForColor();
+            clearSelectedTextColor();
+            fontColorPopover.classList.add('hidden');
+        });
+        document.addEventListener('click', (e) => {
+            if (fontColorPickerWrap && !fontColorPickerWrap.contains(e.target)) {
+                fontColorPopover.classList.add('hidden');
+            }
         });
         const btnClearFontColor = document.getElementById('btnClearFontColor');
         btnClearFontColor.addEventListener('mousedown', e => e.preventDefault());
@@ -5020,44 +5117,149 @@ ruby rt { user-select: none; -webkit-user-select: none; pointer-events: none; }
   }, true);
   document.addEventListener('mouseup', () => { rubyDrag = null; }, true);
 
-  // 退格：光标紧跟在“字+拼音”后面时，整体删除这个字
+  function caretPointAfterVisibleCount(nodes, targetCount) {
+    let remaining = targetCount, lastPoint = null;
+    const visit = node => {
+      if (node.nodeType === 3) {
+        for (let i = 0; i < node.nodeValue.length;) {
+          const cp = node.nodeValue.codePointAt(i), ch = String.fromCodePoint(cp);
+          if (ch !== ZW) {
+            if (remaining === 0) return { node, offset: i };
+            remaining--;
+          }
+          i += ch.length;
+        }
+        lastPoint = { node, offset: node.nodeValue.length };
+        return null;
+      }
+      if (node.nodeType === 1 && node.tagName === 'RT') return null;
+      for (let child = node.firstChild; child; child = child.nextSibling) {
+        const point = visit(child);
+        if (point) return point;
+      }
+      return null;
+    };
+    for (const node of nodes) {
+      const point = visit(node);
+      if (point) return point;
+    }
+    return remaining === 0 ? lastPoint : null;
+  }
+
+  function deleteRubyCharacter(ruby, visibleOffset) {
+    const base = baseTextOf(ruby);
+    const chars = Array.from(base ? base.nodeValue.replace(/\u200B/g, '') : '');
+    const caretIndex = Math.max(0, Math.min(chars.length, visibleOffset));
+    if (!caretIndex) return false;
+    const parent = ruby.parentNode;
+    const oldIndex = Array.from(parent.childNodes).indexOf(ruby);
+    const remainingText = chars.slice(0, caretIndex - 1).concat(chars.slice(caretIndex)).join('');
+    if (!remainingText) {
+      ruby.remove();
+      setCaret(parent, oldIndex);
+    } else {
+      const fragment = buildFrag(remainingText);
+      const inserted = Array.from(fragment.childNodes);
+      const point = caretPointAfterVisibleCount(inserted, caretIndex - 1);
+      ruby.replaceWith(fragment);
+      if (point) setCaret(point.node, point.offset);
+      else setCaret(parent, oldIndex);
+    }
+    saveHist();
+    return true;
+  }
+
+  // 退格：光标在普通文字/标点后时只删前 1 个字符；光标紧跟绑定 <ruby> 后时删前 1 个注音字，绝不整句删除。
   document.addEventListener('keydown', e => {
     if (e.key !== 'Backspace' || e.isComposing || e.keyCode === 229) return;
     if (!(e.target === wb || (e.target.closest && wb.contains(e.target)))) return;
     const sel = getSelection();
     if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
     const r = sel.getRangeAt(0);
-    const node = r.startContainer, off = r.startOffset;
+    let node = r.startContainer, off = r.startOffset;
+
+    if (node.nodeType === 3) {
+      const beforeText = node.nodeValue.slice(0, off);
+      const visibleBefore = beforeText.replace(/\u200B/g, '');
+      if (visibleBefore.length > 0) {
+        let delEnd = off;
+        while (delEnd > 0 && node.nodeValue.charAt(delEnd - 1) === ZW) delEnd--;
+        let delStart = delEnd - 1;
+        if (delStart > 0 &&
+            node.nodeValue.charCodeAt(delStart) >= 0xDC00 &&
+            node.nodeValue.charCodeAt(delStart) <= 0xDFFF &&
+            node.nodeValue.charCodeAt(delStart - 1) >= 0xD800 &&
+            node.nodeValue.charCodeAt(delStart - 1) <= 0xDBFF) {
+          delStart--;
+        }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        node.deleteData(delStart, delEnd - delStart);
+        setCaret(node, Math.min(delStart, node.nodeValue.length));
+        saveHist();
+        return;
+      }
+    }
+
+    let movedToRubyStart = false;
+    const currentEl = elOf(node);
+    const currentRuby = currentEl && currentEl.closest('ruby');
+    if (currentRuby && wb.contains(currentRuby)) {
+      const base = baseTextOf(currentRuby);
+      if (base) {
+        const rawOffset = node === base ? off : base.nodeValue.length;
+        const visibleOffset = Array.from(base.nodeValue.slice(0, rawOffset).replace(/\u200B/g, '')).length;
+        if (visibleOffset > 0) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          deleteRubyCharacter(currentRuby, visibleOffset);
+          return;
+        }
+        const parent = currentRuby.parentNode;
+        off = Array.from(parent.childNodes).indexOf(currentRuby);
+        node = parent;
+        movedToRubyStart = true;
+      }
+    }
+
     let prev = null;
     if (node.nodeType === 3) {
-      if (node.nodeValue.slice(0, off).replace(/\u200B/g, '') !== '') return;
       prev = node.previousSibling;
       while (isZW(prev)) prev = prev.previousSibling;
     } else {
       prev = node.childNodes[off - 1] || null;
+      while (isZW(prev)) prev = prev.previousSibling;
     }
+    if (movedToRubyStart && !prev) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+
+    if (prev && prev.nodeType === 3 && prev.nodeValue.replace(/\u200B/g, '').length > 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      let delEnd = prev.nodeValue.length;
+      while (delEnd > 0 && prev.nodeValue.charAt(delEnd - 1) === ZW) delEnd--;
+      let delStart = delEnd - 1;
+      if (delStart > 0 &&
+          prev.nodeValue.charCodeAt(delStart) >= 0xDC00 &&
+          prev.nodeValue.charCodeAt(delStart) <= 0xDFFF &&
+          prev.nodeValue.charCodeAt(delStart - 1) >= 0xD800 &&
+          prev.nodeValue.charCodeAt(delStart - 1) <= 0xDBFF) {
+        delStart--;
+      }
+      prev.deleteData(delStart, delEnd - delStart);
+      setCaret(prev, prev.nodeValue.length);
+      saveHist();
+      return;
+    }
+
     const isRuby = prev && prev.nodeType === 1 && prev.tagName === 'RUBY';
     const isPinyinTable = prev && prev.nodeType === 1 && prev.classList.contains('pinyin-inline-table');
     if (isRuby || isPinyinTable) {
-      // 先删紧邻拼音块的标点；否则只删拼音块中的最后一个汉字，绝不整块删除。
-      let next = node.nodeType === 3
-        ? (off < node.nodeValue.length ? node : node.nextSibling)
-        : (node.childNodes[off] || null);
-      while (isZW(next)) next = next.nextSibling;
-      if (next && next.nodeType === 3) {
-        const punctuation = next.nodeValue.match(/^(\u200B*)([，。！？；：、,.!?;:])/);
-        const prefixToCaret = node.nodeType === 3 ? node.nodeValue.slice(0, off) : '';
-        const atRubyEndAnchor = node.nodeType === 3 && prefixToCaret.length > 0 && prefixToCaret.replace(/\u200B/g, '') === '';
-        if (punctuation && (node.nodeType !== 3 || atRubyEndAnchor || off <= punctuation[1].length)) {
-          e.preventDefault(); e.stopImmediatePropagation();
-          next.nodeValue = next.nodeValue.slice(0, punctuation[1].length)
-            + next.nodeValue.slice(punctuation[0].length);
-          try { sel.collapse(node, off); } catch (_) {}
-          saveHist();
-          return;
-        }
-      }
-      e.preventDefault(); e.stopImmediatePropagation();
+      e.preventDefault();
+      e.stopImmediatePropagation();
       let caretNode = node, caretOff = off;
       if (isRuby) {
         const base = baseTextOf(prev);
@@ -5069,7 +5271,9 @@ ruby rt { user-select: none; -webkit-user-select: none; pointer-events: none; }
           if (node.nodeType === 1 && lastInserted && lastInserted.parentNode === node) {
             caretOff = Array.from(node.childNodes).indexOf(lastInserted) + 1;
           }
-        } else prev.remove();
+        } else {
+          prev.remove();
+        }
       } else {
         const rows = Array.from(prev.rows || []);
         const lastColumn = Math.max(-1, ...rows.map(row => row.cells.length - 1));
@@ -5625,3 +5829,4 @@ color:#f8fafc;font:10px system-ui}
 </script>
 </body>
 </html>
+

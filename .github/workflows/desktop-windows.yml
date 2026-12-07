@@ -1,0 +1,81 @@
+name: JWB Windows EXE
+
+on:
+  workflow_call:
+    inputs:
+      release_version:
+        type: string
+        default: '0.0.0'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      JWB_VERSION: ${{ inputs.release_version || '0.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Package JWB
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $env:JWB_VERSION = $env:GITHUB_REF_NAME -replace '^v', ''
+          }
+          if ($env:JWB_VERSION -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+            throw 'Invalid JWB version'
+          }
+          $source = Join-Path $env:RUNNER_TEMP 'jwb-source'
+          $web = Join-Path $source 'web'
+          $archive = Join-Path $env:RUNNER_TEMP 'jwb-source.tar'
+          $output = Join-Path $env:RUNNER_TEMP 'packaged'
+          New-Item -ItemType Directory -Path $web, dist | Out-Null
+          git archive --output=$archive HEAD -- . ':!desktop' ':!.github'
+          tar -xf $archive -C $web
+          Copy-Item desktop/package.json, desktop/main.cjs $source
+          node --check (Join-Path $source 'main.cjs')
+
+          npm.cmd exec --yes --package=@electron/packager@20.3.1 -- electron-packager `
+            $source JWB --platform=win32 --arch=x64 --electron-version=45.6.1 `
+            --app-version=$env:JWB_VERSION --out=$output --asar
+
+          $bundle = Join-Path $output 'JWB-win32-x64'
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path -LiteralPath $compiler)) {
+            $compiler = (Get-Command ISCC.exe -ErrorAction Stop).Source
+          }
+          $chinese = Join-Path $env:RUNNER_TEMP 'ChineseSimplified.isl'
+          Invoke-WebRequest 'https://raw.githubusercontent.com/jrsoftware/issrc/6ef32198ef1f7b7b375cd4b6b90896c2a58eb4c2/Files/Languages/ChineseSimplified.isl' -OutFile $chinese
+          & $compiler "/DJwbVersion=$env:JWB_VERSION" "/DJwbSource=$bundle" "/DJwbChinese=$chinese" `
+            "/O$((Resolve-Path dist).Path)" desktop/windows.iss
+      - name: Verify setup and installed application
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path 'dist/JWB-Windows-x64-Setup.exe').Path
+          $install = Join-Path $env:RUNNER_TEMP 'JWB-install-test'
+          $result = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', `
+            '/NORESTART', '/LANG=zhcn', "/DIR=`"$install`"" -Wait -PassThru -WindowStyle Hidden
+          if ($result.ExitCode -ne 0) { throw "JWB setup exited with $($result.ExitCode)" }
+
+          $app = Join-Path $install 'JWB.exe'
+          $result = Start-Process -FilePath $app -ArgumentList '--jwb-smoke-test' `
+            -Wait -PassThru -WindowStyle Hidden
+          if ($result.ExitCode -ne 0) { throw "Installed JWB exited with $($result.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JWB-Windows-x64
+          path: dist/JWB-Windows-x64-Setup.exe
+          if-no-files-found: error

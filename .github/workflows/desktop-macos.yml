@@ -1,4 +1,4 @@
-name: JWB macOS DMG
+name: JWB Desktop Release
 
 on:
   workflow_dispatch:
@@ -85,19 +85,25 @@ jobs:
           path: dist/*.dmg
           if-no-files-found: error
 
+  windows:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release_version != '')
+    uses: ./.github/workflows/desktop-windows.yml
+    with:
+      release_version: ${{ inputs.release_version || '0.0.0' }}
+
   release:
     if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.release_version != '' && github.ref_name == github.event.repository.default_branch)
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: JWB-macOS-*
+          pattern: JWB-*
           path: dist
           merge-multiple: true
-      - name: Publish DMGs
+      - name: Publish installers
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -113,5 +119,5 @@ jobs:
             target=(--target "$GITHUB_SHA")
           fi
           gh release create "$tag" "${target[@]}" --title "JWB $tag" \
-            --notes 'Apple 芯片 Mac 下载 arm64，Intel Mac 下载 x64。退出 JWB 后，打开 DMG，把 JWB 拖入「应用程序」，更新时选择「替换」。此版本未经苹果公证。' \
-            dist/JWB-macOS-arm64.dmg dist/JWB-macOS-x64.dmg
+            --notes 'Apple 芯片 Mac 下载 arm64，Intel Mac 下载 x64。退出 JWB 后，打开 DMG，把 JWB 拖入「应用程序」，更新时选择「替换」。此版本未经苹果公证。Windows 用户下载 EXE，更新时退出 JWB，再运行新版安装程序。' \
+            dist/JWB-macOS-arm64.dmg dist/JWB-macOS-x64.dmg dist/JWB-Windows-x64-Setup.exe

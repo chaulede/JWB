@@ -1,0 +1,7 @@
+{
+  "name": "jwb",
+  "productName": "JWB",
+  "version": "0.0.0",
+  "private": true,
+  "main": "main.cjs"
+}

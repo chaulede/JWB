@@ -44,6 +44,7 @@ jobs:
           New-Item -ItemType Directory -Path $web, dist | Out-Null
           git archive --output=$archive HEAD -- . ':!desktop' ':!.github'
           tar -xf $archive -C $web
+          Copy-Item desktop/whiteboard.html (Join-Path $web 'index.html')
           Copy-Item desktop/package.json, desktop/main.cjs $source
           node --check (Join-Path $source 'main.cjs')
 
@@ -56,7 +57,9 @@ jobs:
           if (-not (Test-Path -LiteralPath $compiler)) {
             $compiler = (Get-Command ISCC.exe -ErrorAction Stop).Source
           }
-          & $compiler "/DJwbVersion=$env:JWB_VERSION" "/DJwbSource=$bundle" `
+          $chinese = Join-Path $env:RUNNER_TEMP 'ChineseSimplified.isl'
+          Invoke-WebRequest 'https://raw.githubusercontent.com/jrsoftware/issrc/6ef32198ef1f7b7b375cd4b6b90896c2a58eb4c2/Files/Languages/ChineseSimplified.isl' -OutFile $chinese
+          & $compiler "/DJwbVersion=$env:JWB_VERSION" "/DJwbSource=$bundle" "/DJwbChinese=$chinese" `
             "/O$((Resolve-Path dist).Path)" desktop/windows.iss
       - name: Verify setup and installed application
         shell: pwsh
@@ -64,7 +67,7 @@ jobs:
           $setup = (Resolve-Path 'dist/JWB-Windows-x64-Setup.exe').Path
           $install = Join-Path $env:RUNNER_TEMP 'JWB-install-test'
           $result = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', `
-            '/NORESTART', "/DIR=`"$install`"" -Wait -PassThru -WindowStyle Hidden
+            '/NORESTART', '/LANG=zhcn', "/DIR=`"$install`"" -Wait -PassThru -WindowStyle Hidden
           if ($result.ExitCode -ne 0) { throw "JWB setup exited with $($result.ExitCode)" }
 
           $app = Join-Path $install 'JWB.exe'

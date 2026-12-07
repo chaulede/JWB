@@ -59,6 +59,7 @@ jobs:
           stage="$RUNNER_TEMP/jwb-dmg"
           mkdir -p "$source/web" "$stage" dist
           git archive HEAD -- . ':!desktop' ':!.github' | tar -x -C "$source/web"
+          cp desktop/whiteboard.html "$source/web/index.html"
           cp desktop/package.json desktop/main.cjs "$source/"
           node --check "$source/main.cjs"
 

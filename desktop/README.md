@@ -15,3 +15,5 @@ DMG 内的应用采用临时签名，未经 Apple 公证。首次打开可能需
 ## Windows
 
 在 Actions 运行 **JWB Windows EXE** 可以单独构建测试包。下载并解压 Artifact 后双击 `JWB-Windows-x64-Setup.exe`。安装程序会添加开始菜单入口。更新时先退出 JWB，再运行新版本的安装程序，沿用原安装目录。当前 Windows 安装程序未经数字签名，SmartScreen 可能提示。
+
+Mac 和 Windows 的白板页面都来自 `desktop/whiteboard.html`。开发桌面版白板时修改这个入口，仓库根目录的 `index.html` 用作网页版字卡生成器。

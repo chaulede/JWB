@@ -2,7 +2,7 @@
 
 在 GitHub Actions 中手动运行 **JWB macOS DMG** 可以构建测试包。在构建完成的页面下载对应的 Artifact，解压后取得 DMG。
 
-正式发布时，在包含本工作流的提交上推送版本标签，例如 `v1.0.0`。两个架构的构建和包校验都通过后，工作流会自动发布到 [GitHub Releases](https://github.com/chaulede/JWB/releases)。
+正式发布时，在默认分支选择 **Run workflow**，填入版本号，例如 `1.0.0`。也可以推送指向含有本工作流的提交的版本标签，例如 `v1.0.0`。两个架构都通过构建和检查后，DMG 会自动出现在 [GitHub Releases](https://github.com/chaulede/JWB/releases)。
 
 - Apple 芯片（M 系列）下载 `JWB-macOS-arm64.dmg`。
 - Intel 芯片下载 `JWB-macOS-x64.dmg`。

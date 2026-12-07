@@ -79,11 +79,12 @@ app.whenReady().then(async () => {
   });
 
   whiteboardSession.setPermissionCheckHandler((_contents, permission, requestingOrigin, details) =>
-    permission === 'media' && requestingOrigin === origin && details.mediaType === 'audio'
+    requestingOrigin === origin
+      && (permission === 'clipboard-sanitized-write' || (permission === 'media' && details.mediaType === 'audio'))
   );
   whiteboardSession.setPermissionRequestHandler((_contents, permission, callback, details) =>
-    callback(permission === 'media' && isLocal(details.requestingUrl || '')
-      && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio')
+    callback(isLocal(details.requestingUrl || '') && (permission === 'clipboard-sanitized-write'
+      || (permission === 'media' && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio')))
   );
 
   const smokeTest = process.argv.includes('--jwb-smoke-test');

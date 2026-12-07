@@ -2,6 +2,11 @@ name: JWB macOS DMG
 
 on:
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: '发布版本（如 1.0.0）。留空只生成测试包。'
+        type: string
+        required: false
   pull_request:
     paths:
       - 'desktop/**'
@@ -27,6 +32,8 @@ jobs:
     timeout-minutes: 20
     env:
       ARCH: ${{ matrix.architecture }}
+      RELEASE_VERSION: ${{ inputs.release_version }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,6 +49,10 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
             version="${GITHUB_REF_NAME#v}"
+          elif [[ -n "$RELEASE_VERSION" ]]; then
+            [[ "$GITHUB_REF_TYPE" == branch && "$GITHUB_REF_NAME" == "$DEFAULT_BRANCH" ]]
+            [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            version="$RELEASE_VERSION"
           fi
 
           source="$RUNNER_TEMP/jwb-source"
@@ -75,7 +86,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.release_version != '' && github.ref_name == github.event.repository.default_branch)
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -90,7 +101,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        shell: bash
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "JWB $GITHUB_REF_NAME" \
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+            target=(--verify-tag)
+          else
+            tag="v$RELEASE_VERSION"
+            target=(--target "$GITHUB_SHA")
+          fi
+          gh release create "$tag" "${target[@]}" --title "JWB $tag" \
             --notes 'Apple 芯片 Mac 下载 arm64，Intel Mac 下载 x64。退出 JWB 后，打开 DMG，把 JWB 拖入「应用程序」，更新时选择「替换」。此版本未经苹果公证。' \
             dist/JWB-macOS-arm64.dmg dist/JWB-macOS-x64.dmg

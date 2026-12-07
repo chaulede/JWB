@@ -639,6 +639,7 @@
                  <button id="btnAiImage" class="toolbar-btn bg-violet-100 text-violet-700 border-violet-300 font-bold" title="选中词语或输入描述，使用 AI 生成图片并插入白板">✨ AI 生图</button>
                  <button id="btnGoogleCalendar" class="toolbar-btn bg-green-100 text-green-700 border-green-300 font-bold" title="打开 Google 日历安排课程">📅 Google 日历</button>
                  <button id="btnWordCard" class="toolbar-btn bg-rose-50 text-rose-700 border-rose-200 font-bold" title="选中词语，生成可视化词卡">🎴 词卡</button>
+                 <button id="btnOpenZika" class="toolbar-btn bg-amber-50 text-amber-700 border-amber-200 font-bold" title="打开每日一字汉字字卡生成器">🈶 字卡</button>
                 <button id="btnUndo" class="toolbar-btn bg-amber-50 text-amber-700 border-amber-200">↩️ 撤销</button>
                 <button id="btnRedo" class="toolbar-btn bg-amber-50 text-amber-700 border-amber-200">↪️ 还原</button>
             </div>
@@ -912,6 +913,16 @@
             <button onclick="closeWorksheetModal()" class="text-slate-400 hover:text-red-500 text-2xl font-bold pb-1">&times;</button>
         </div>
         <iframe id="worksheetFrame" src="https://chaulede.github.io/ZT/" style="width: 100% !important; height: 100% !important; border: none; display: block;" allow="fullscreen"></iframe>
+    </div>
+</div>
+
+<div id="zikaModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 justify-center items-center">
+    <div class="bg-white shadow-2xl flex flex-col overflow-hidden" style="width: 95vw !important; height: 95vh !important; border-radius: 12px;">
+        <div class="flex justify-between items-center px-4 py-3 border-b border-slate-200 bg-amber-50 shrink-0">
+            <h2 class="text-lg font-bold text-amber-800">🈶 每日一字 · 汉字字卡生成器</h2>
+            <button onclick="closeZikaModal()" class="text-slate-400 hover:text-red-500 text-2xl font-bold pb-1">&times;</button>
+        </div>
+        <iframe id="zikaFrame" src="https://chaulede.github.io/ZIKA/" style="width: 100% !important; height: 100% !important; border: none; display: block;" allow="fullscreen"></iframe>
     </div>
 </div>
 
@@ -4526,6 +4537,16 @@ ${sourceText}`;
         window.closeWorksheetModal = function() {
             document.getElementById('worksheetModal').classList.add('hidden');
             document.getElementById('worksheetModal').classList.remove('flex');
+        };
+
+        document.getElementById('btnOpenZika').addEventListener('click', function() {
+            document.getElementById('zikaModal').classList.remove('hidden');
+            document.getElementById('zikaModal').classList.add('flex');
+        });
+
+        window.closeZikaModal = function() {
+            document.getElementById('zikaModal').classList.add('hidden');
+            document.getElementById('zikaModal').classList.remove('flex');
         };
 
         document.getElementById('btnRemoveAllPinyinTrans').addEventListener('click', function() {

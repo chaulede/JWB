@@ -31,6 +31,7 @@ jobs:
       - name: Package JWB
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $env:JWB_VERSION = $env:GITHUB_REF_NAME -replace '^v', ''
           }
@@ -44,7 +45,6 @@ jobs:
           New-Item -ItemType Directory -Path $web, dist | Out-Null
           git archive --output=$archive HEAD -- . ':!desktop' ':!.github'
           tar -xf $archive -C $web
-          Copy-Item desktop/whiteboard.html (Join-Path $web 'index.html')
           Copy-Item desktop/package.json, desktop/main.cjs $source
           node --check (Join-Path $source 'main.cjs')
 

@@ -1,0 +1,117 @@
+name: JWB macOS DMG
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: '发布版本（如 1.0.0）。留空只生成测试包。'
+        type: string
+        required: false
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-macos.yml'
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            architecture: arm64
+          - runner: macos-15-intel
+            architecture: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    env:
+      ARCH: ${{ matrix.architecture }}
+      RELEASE_VERSION: ${{ inputs.release_version }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Package JWB
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=0.0.0
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            version="${GITHUB_REF_NAME#v}"
+          elif [[ -n "$RELEASE_VERSION" ]]; then
+            [[ "$GITHUB_REF_TYPE" == branch && "$GITHUB_REF_NAME" == "$DEFAULT_BRANCH" ]]
+            [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            version="$RELEASE_VERSION"
+          fi
+
+          source="$RUNNER_TEMP/jwb-source"
+          stage="$RUNNER_TEMP/jwb-dmg"
+          mkdir -p "$source/web" "$stage" dist
+          git archive HEAD -- . ':!desktop' ':!.github' | tar -x -C "$source/web"
+          cp desktop/package.json desktop/main.cjs "$source/"
+          node --check "$source/main.cjs"
+
+          npm exec --yes --package=@electron/packager@20.3.1 -- electron-packager \
+            "$source" JWB --platform=darwin --arch="$ARCH" --electron-version=45.6.1 \
+            --app-bundle-id=io.github.chaulede.jwb --app-version="$version" \
+            --out="$RUNNER_TEMP/packaged" --asar
+
+          bundle="$RUNNER_TEMP/packaged/JWB-darwin-$ARCH/JWB.app"
+          /usr/libexec/PlistBuddy -c 'Set :NSMicrophoneUsageDescription JWB 使用麦克风生成课堂字幕。' "$bundle/Contents/Info.plist" || \
+            /usr/libexec/PlistBuddy -c 'Add :NSMicrophoneUsageDescription string JWB 使用麦克风生成课堂字幕。' "$bundle/Contents/Info.plist"
+          codesign --force --deep --sign - "$bundle"
+          codesign --verify --deep --strict "$bundle"
+          "$bundle/Contents/MacOS/JWB" --jwb-smoke-test
+
+          mv "$bundle" "$stage/"
+          ln -s /Applications "$stage/Applications"
+          dmg="dist/JWB-macOS-$ARCH.dmg"
+          hdiutil create -volname JWB -srcfolder "$stage" -format UDZO "$dmg"
+          hdiutil verify "$dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JWB-macOS-${{ matrix.architecture }}
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.release_version != '' && github.ref_name == github.event.repository.default_branch)
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: JWB-macOS-*
+          path: dist
+          merge-multiple: true
+      - name: Publish DMGs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+            target=(--verify-tag)
+          else
+            tag="v$RELEASE_VERSION"
+            target=(--target "$GITHUB_SHA")
+          fi
+          gh release create "$tag" "${target[@]}" --title "JWB $tag" \
+            --notes 'Apple 芯片 Mac 下载 arm64，Intel Mac 下载 x64。退出 JWB 后，打开 DMG，把 JWB 拖入「应用程序」，更新时选择「替换」。此版本未经苹果公证。' \
+            dist/JWB-macOS-arm64.dmg dist/JWB-macOS-x64.dmg

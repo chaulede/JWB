@@ -50,11 +50,19 @@ async function runSmokeTest(window) {
       fetch('./jwb-document-export.js').then(response => response.ok)
     ]).then(([vocabulary, exportScript]) => {
       localStorage.setItem('jwb-smoke-test', 'session-only');
+      const zikaButton = document.querySelector('#btnOpenZika');
+      const zikaModal = document.querySelector('#zikaModal');
+      const zikaFrame = document.querySelector('#zikaFrame');
+      zikaButton?.click();
+      const zikaOpened = zikaModal?.classList.contains('flex') && !zikaModal.classList.contains('hidden');
+      window.closeZikaModal?.();
+      const zikaClosed = zikaModal?.classList.contains('hidden');
       return vocabulary && exportScript && Boolean(document.querySelector('#authOverlay'))
-        && localStorage.getItem('jwb-smoke-test') === 'session-only';
+        && localStorage.getItem('jwb-smoke-test') === 'session-only'
+        && zikaOpened && zikaClosed && zikaFrame?.src === 'https://chaulede.github.io/ZIKA/';
     })
   `);
-  if (!result) throw new Error('Whiteboard assets or session storage failed');
+  if (!result) throw new Error('Whiteboard assets, session storage, or ZIKA integration check failed');
 }
 
 app.whenReady().then(async () => {

@@ -922,7 +922,7 @@
             <h2 class="text-lg font-bold text-amber-800">🈶 每日一字 · 汉字字卡生成器</h2>
             <button onclick="closeZikaModal()" class="text-slate-400 hover:text-red-500 text-2xl font-bold pb-1">&times;</button>
         </div>
-        <iframe id="zikaFrame" src="https://chaulede.github.io/ZIKA/?jwb-ai=1" style="width: 100% !important; height: 100% !important; border: none; display: block;" allow="fullscreen"></iframe>
+        <iframe id="zikaFrame" src="https://chaulede.github.io/ZIKA/?jwb-ai=2" style="width: 100% !important; height: 100% !important; border: none; display: block;" allow="fullscreen"></iframe>
     </div>
 </div>
 
@@ -4542,16 +4542,15 @@ ${sourceText}`;
         const zikaModal = document.getElementById('zikaModal');
         const zikaFrame = document.getElementById('zikaFrame');
         const zikaOrigin = new URL(zikaFrame.src).origin;
-        const zikaFreeModels = new Set(['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
         let zikaAiPort = null;
-        let confirmedZikaFreeKey = '';
 
         function zikaAiStatus() {
-            const model = modelProviderSelect.value;
-            const key = apiKeyInput.value.trim();
-            if (!zikaFreeModels.has(model)) return { state: 'select-google' };
-            if (!key) return { state: 'missing-key', model };
-            return { state: key === confirmedZikaFreeKey ? 'ready' : 'confirm-free', model };
+            const option = modelProviderSelect.selectedOptions[0];
+            if (!option?.value) return { state: 'select-model' };
+            return {
+                state: apiKeyInput.value.trim() ? 'ready' : 'missing-key',
+                model: option.textContent.trim()
+            };
         }
 
         function updateZikaAiStatus() {
@@ -4575,11 +4574,6 @@ ${sourceText}`;
             port1.onmessage = async ({ data }) => {
                 if (port1 !== zikaAiPort || !data || zikaModal.classList.contains('hidden')) return;
                 const status = zikaAiStatus();
-                if (data.type === 'confirm-free') {
-                    if (status.state === 'confirm-free') confirmedZikaFreeKey = apiKeyInput.value.trim();
-                    updateZikaAiStatus();
-                    return;
-                }
                 const { type, id, prompt } = data;
                 if (type !== 'generate' || !Number.isSafeInteger(id) || inFlight.has(id)) return;
                 const reply = result => {
@@ -4587,7 +4581,7 @@ ${sourceText}`;
                 };
                 if (status.state !== 'ready') {
                     updateZikaAiStatus();
-                    reply({ error: '请先启用白板的 Gemini 免费层 Key。' });
+                    reply({ error: '请先在白板选择 AI 模型并填写对应的 API Key。' });
                     return;
                 }
                 if (inFlight.size >= 8 || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 30000) {
@@ -4599,11 +4593,14 @@ ${sourceText}`;
                     const text = await callAI(prompt, '请完成中文教学任务，并严格按照用户要求的格式输出。');
                     reply({ text });
                 } catch (error) {
-                    const code = /^Gemini 请求失败 \((\d{3})\)/.exec(error?.message || '')?.[1];
+                    const code = /请求失败 \((\d{3})\)/.exec(error?.message || '')?.[1];
+                    const messages = {
+                        '401': 'AI 服务拒绝了请求，请检查白板中的 API Key。',
+                        '403': 'AI 服务拒绝了请求，请检查 Key 的权限和模型是否可用。',
+                        '429': 'AI 服务的额度或速率已达上限，请稍后重试。'
+                    };
                     reply({
-                        error: code === '429'
-                            ? 'Gemini 免费层额度或速率已达上限，请稍后重试。'
-                            : '白板 Gemini 调用失败，请检查 Key、免费层可用性或网络。' + (code ? '（' + code + '）' : '')
+                        error: messages[code] || '白板 AI 调用失败，请检查模型、Key 和网络。' + (code ? '（' + code + '）' : '')
                     });
                 } finally {
                     inFlight.delete(id);
@@ -4613,10 +4610,7 @@ ${sourceText}`;
         }
 
         zikaFrame.addEventListener('load', connectZikaAi);
-        apiKeyInput.addEventListener('input', () => {
-            if (apiKeyInput.value.trim() !== confirmedZikaFreeKey) confirmedZikaFreeKey = '';
-            updateZikaAiStatus();
-        });
+        apiKeyInput.addEventListener('input', updateZikaAiStatus);
         modelProviderSelect.addEventListener('change', updateZikaAiStatus);
         document.getElementById('btnOpenZika').addEventListener('click', () => {
             zikaModal.classList.remove('hidden');

@@ -44,6 +44,9 @@ function createWindow(whiteboardSession, show = true) {
 }
 
 async function runSmokeTest(window) {
+  // Exercise the remembered-login path in the test's in-memory session.
+  await window.webContents.executeJavaScript("localStorage.setItem('teacher_whiteboard_auth', 'true')");
+  await window.loadURL(startUrl);
   const result = await window.webContents.executeJavaScript(`
     Promise.all([
       fetch('./A1A2.json').then(response => response.ok),

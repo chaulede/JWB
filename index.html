@@ -922,7 +922,7 @@
             <h2 class="text-lg font-bold text-amber-800">🈶 每日一字 · 汉字字卡生成器</h2>
             <button onclick="closeZikaModal()" class="text-slate-400 hover:text-red-500 text-2xl font-bold pb-1">&times;</button>
         </div>
-        <iframe id="zikaFrame" src="https://chaulede.github.io/ZIKA/" style="width: 100% !important; height: 100% !important; border: none; display: block;" allow="fullscreen"></iframe>
+        <iframe id="zikaFrame" src="https://chaulede.github.io/ZIKA/?jwb-ai=1" style="width: 100% !important; height: 100% !important; border: none; display: block;" allow="fullscreen"></iframe>
     </div>
 </div>
 
@@ -4539,14 +4539,95 @@ ${sourceText}`;
             document.getElementById('worksheetModal').classList.remove('flex');
         };
 
-        document.getElementById('btnOpenZika').addEventListener('click', function() {
-            document.getElementById('zikaModal').classList.remove('hidden');
-            document.getElementById('zikaModal').classList.add('flex');
+        const zikaModal = document.getElementById('zikaModal');
+        const zikaFrame = document.getElementById('zikaFrame');
+        const zikaOrigin = new URL(zikaFrame.src).origin;
+        const zikaFreeModels = new Set(['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
+        let zikaAiPort = null;
+        let confirmedZikaFreeKey = '';
+
+        function zikaAiStatus() {
+            const model = modelProviderSelect.value;
+            const key = apiKeyInput.value.trim();
+            if (!zikaFreeModels.has(model)) return { state: 'select-google' };
+            if (!key) return { state: 'missing-key', model };
+            return { state: key === confirmedZikaFreeKey ? 'ready' : 'confirm-free', model };
+        }
+
+        function updateZikaAiStatus() {
+            zikaAiPort?.postMessage({ type: 'status', ...zikaAiStatus() });
+        }
+
+        function closeZikaAiConnection() {
+            if (zikaAiPort) {
+                zikaAiPort.postMessage({ type: 'status', state: 'disconnected' });
+                zikaAiPort.close();
+                zikaAiPort = null;
+            }
+        }
+
+        function connectZikaAi() {
+            if (zikaModal.classList.contains('hidden') || !zikaFrame.contentWindow) return;
+            closeZikaAiConnection();
+            const { port1, port2 } = new MessageChannel();
+            zikaAiPort = port1;
+            const inFlight = new Set();
+            port1.onmessage = async ({ data }) => {
+                if (port1 !== zikaAiPort || !data || zikaModal.classList.contains('hidden')) return;
+                const status = zikaAiStatus();
+                if (data.type === 'confirm-free') {
+                    if (status.state === 'confirm-free') confirmedZikaFreeKey = apiKeyInput.value.trim();
+                    updateZikaAiStatus();
+                    return;
+                }
+                const { type, id, prompt } = data;
+                if (type !== 'generate' || !Number.isSafeInteger(id) || inFlight.has(id)) return;
+                const reply = result => {
+                    if (port1 === zikaAiPort) port1.postMessage({ type: 'result', id, ...result });
+                };
+                if (status.state !== 'ready') {
+                    updateZikaAiStatus();
+                    reply({ error: '请先启用白板的 Gemini 免费层 Key。' });
+                    return;
+                }
+                if (inFlight.size >= 8 || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 30000) {
+                    reply({ error: '字卡请求过多或内容过长，请稍后重试。' });
+                    return;
+                }
+                inFlight.add(id);
+                try {
+                    const text = await callAI(prompt, '请完成中文教学任务，并严格按照用户要求的格式输出。');
+                    reply({ text });
+                } catch (error) {
+                    const code = /^Gemini 请求失败 \((\d{3})\)/.exec(error?.message || '')?.[1];
+                    reply({
+                        error: code === '429'
+                            ? 'Gemini 免费层额度或速率已达上限，请稍后重试。'
+                            : '白板 Gemini 调用失败，请检查 Key、免费层可用性或网络。' + (code ? '（' + code + '）' : '')
+                    });
+                } finally {
+                    inFlight.delete(id);
+                }
+            };
+            zikaFrame.contentWindow.postMessage({ type: 'jwb-zika-ai-v1', ...zikaAiStatus() }, zikaOrigin, [port2]);
+        }
+
+        zikaFrame.addEventListener('load', connectZikaAi);
+        apiKeyInput.addEventListener('input', () => {
+            if (apiKeyInput.value.trim() !== confirmedZikaFreeKey) confirmedZikaFreeKey = '';
+            updateZikaAiStatus();
+        });
+        modelProviderSelect.addEventListener('change', updateZikaAiStatus);
+        document.getElementById('btnOpenZika').addEventListener('click', () => {
+            zikaModal.classList.remove('hidden');
+            zikaModal.classList.add('flex');
+            connectZikaAi();
         });
 
         window.closeZikaModal = function() {
-            document.getElementById('zikaModal').classList.add('hidden');
-            document.getElementById('zikaModal').classList.remove('flex');
+            zikaModal.classList.add('hidden');
+            zikaModal.classList.remove('flex');
+            closeZikaAiConnection();
         };
 
         document.getElementById('btnRemoveAllPinyinTrans').addEventListener('click', function() {

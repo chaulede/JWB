@@ -206,6 +206,7 @@
     #whiteboardScrollContainer { position: absolute; inset: 0; overflow: auto; z-index: 10; }
     #whiteboardInnerWrapper { position: relative; min-height: 100%; width: 100%; }
     #whiteboardContent { font-family: 'KaiTi', '楷体', 'STKaiti', 'Kaiti SC', 'Songti SC', 'PingFang SC', 'Microsoft YaHei', serif; line-height: 2; outline: none; word-break: break-word; padding: 20px; position: relative; z-index: 2; }
+    #drawSurface { position: sticky; top: 0; left: 0; z-index: 3; height: 0; width: 0; pointer-events: none; }
     #drawCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; touch-action: none; }
     #drawCanvas.active { pointer-events: auto; cursor: crosshair; }
     
@@ -346,11 +347,39 @@
     .font-color-reset-btn { font-size: 12px; color: #475569; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: #f8fafc; border: 1px solid #cbd5e1; cursor: pointer; }
     .font-color-reset-btn:hover { background: #e2e8f0; color: #0f172a; }
     .btn-draw-active { background-color: #3b82f6 !important; color: white !important; border-color: #2563eb !important; }
-    #drawToolbar { display: none; position: absolute; top: 80px; left: 50%; transform: translateX(-50%); background: white; padding: 8px 16px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); z-index: 100; align-items: center; gap: 12px; border: 1px solid #e2e8f0; flex-wrap: wrap; }
+    #drawToolbar {
+        position: fixed; top: 8px; left: 8px; z-index: 40;
+        max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto;
+        padding: 6px 8px 8px; border: 1px solid #64748b; border-radius: 12px;
+        background: rgba(15, 23, 42, .95); color: #f8fafc;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, .28);
+        font: 12px/1.3 system-ui, "Microsoft YaHei", sans-serif;
+    }
+    #drawToolbar[hidden], #pointerControls[hidden] { display: none !important; }
+    .pointer-toolbar-header, .pointer-tools, .pointer-colors {
+        display: flex; align-items: center; gap: 5px;
+    }
+    .pointer-tools { flex-wrap: wrap; margin-top: 5px; }
+    #drawToolbar button, #drawToolbar select {
+        min-height: 28px; padding: 3px 6px; border: 1px solid #64748b; border-radius: 6px;
+        background: #27354b; color: inherit; cursor: pointer;
+    }
+    #drawToolbar button:hover, #drawToolbar select:hover { border-color: #cbd5e1; }
+    #drawToolbar button:focus-visible, #drawToolbar select:focus-visible { outline: 2px solid #93c5fd; outline-offset: 1px; }
+    #drawToolbar #pointerGrip {
+        flex: 1; background: transparent; border-color: transparent; text-align: left;
+        cursor: grab; touch-action: none; user-select: none;
+    }
+    #drawToolbar #pointerGrip:active { cursor: grabbing; }
+    #drawToolbar #btnClosePointer { min-width: 28px; font-size: 16px; }
+    #drawToolbar #pointerLight[aria-pressed="true"] { background: #9f2929; border-color: #fca5a5; }
+    #drawToolbar [data-pen-color] {
+        width: 18px; height: 18px; min-height: 18px; padding: 0; border-radius: 50%;
+        background: var(--pen-color); margin: 0 1px;
+    }
+    #drawToolbar [data-pen-color][aria-pressed="true"] { outline: 1px solid #f8fafc; outline-offset: 2px; }
+    @media print { #drawToolbar { display: none !important; } }
     .inline-flex { display: inline-flex !important; }
-    .color-btn { width: 24px; height: 24px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; }
-    .color-btn.active { border-color: #334155; transform: scale(1.15); }
-    .color-btn:hover { transform: scale(1.15); }
     .loader-overlay { position: absolute; inset: 0; background: rgba(255,255,255,0.9); z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; }
     .spinner { border: 4px solid rgba(0, 0, 0, 0.1); width: 40px; height: 40px; border-radius: 50%; border-left-color: #4f46e5; animation: spin 1s linear infinite; margin-bottom: 15px; }
     .loader { border: 2px solid rgba(255, 255, 255, 0.3); width: 16px; height: 16px; border-radius: 50%; border-left-color: #ffffff; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle; margin-right: 6px; }
@@ -490,7 +519,6 @@
         #whiteboardScrollContainer { position: relative; min-height: 48dvh; }
         #whiteboardInnerWrapper { min-height: 48dvh; }
         #canvasWrapper { min-height: 48dvh; }
-        #drawToolbar { position: fixed; top: 8px; left: 50%; max-width: calc(100vw - 16px); }
         #examModal, #worksheetModal { padding: 8px; }
         #examModal > div { max-height: 96dvh; }
         #examContent { padding: 12px; }
@@ -564,17 +592,55 @@
 <!-- 主体内容 -->
 <div id="appContent" class="hidden flex-col md:flex-row h-[calc(100vh-3rem)] gap-6 relative">
     <div class="flex-1 bg-white rounded-2xl shadow-lg flex flex-col border-4 border-blue-200 p-4 md:p-6 relative w-full sidebar-transition">
-        <div id="drawToolbar">
-            <span class="text-sm font-bold text-slate-600 mr-2">画笔颜色:</span>
-            <div class="flex gap-2">
-                <div class="color-btn active" style="background-color: #ef4444;" data-color="#ef4444"></div>
-                <div class="color-btn" style="background-color: #3b82f6;" data-color="#3b82f6"></div>
-                <div class="color-btn" style="background-color: #eab308;" data-color="#eab308"></div>
-                <div class="color-btn" style="background-color: #111;" data-color="#111"></div>
+        <div id="drawToolbar" role="group" aria-label="电子教鞭工具栏" hidden>
+            <div class="pointer-toolbar-header">
+                <button type="button" id="pointerGrip" aria-controls="pointerControls" aria-expanded="true" title="按住拖动，单击收起或展开">⋮⋮ 收起教鞭</button>
+                <button type="button" id="btnClosePointer" aria-label="关闭教鞭" title="关闭教鞭">×</button>
             </div>
-            <div class="w-px h-6 bg-slate-300 mx-2"></div>
-            <button id="btnClearCanvas" class="text-xs bg-red-100 text-red-700 px-3 py-1 rounded hover:bg-red-200 font-bold">🧹 清空笔迹</button>
-            <button id="btnUndoStroke" class="text-xs bg-slate-100 text-slate-700 px-3 py-1 rounded hover:bg-slate-200 font-bold">↩️ 撤销笔迹</button>
+            <div id="pointerControls">
+                <div class="pointer-tools">
+                    <select id="pointerMode" aria-label="教鞭模式" title="Alt+D 切换书写；指示时可按住 Alt 临时批注">
+                        <option value="browse">指示 / 操作</option>
+                        <option value="write">书写</option>
+                        <option value="temporary">临时批注</option>
+                    </select>
+                    <button type="button" id="pointerLight" aria-pressed="true" title="开关光点 (Alt+Q)">教鞭开</button>
+                    <select id="pointerStyle" aria-label="光点样式" title="切换光点样式 (Alt+W)">
+                        <option value="laser">激光拖尾</option>
+                        <option value="ring">荧光圈</option>
+                        <option value="spotlight">聚光灯</option>
+                    </select>
+                </div>
+                <div class="pointer-tools">
+                    <select id="pointerShape" aria-label="笔迹形状" title="Shift 拖动绘制矩形，Ctrl 拖动绘制箭头">
+                        <option value="freehand">画笔</option>
+                        <option value="rect">矩形</option>
+                        <option value="arrow">箭头</option>
+                    </select>
+                    <select id="pointerWidth" aria-label="画笔粗细">
+                        <option value="2.5">细笔</option>
+                        <option value="4" selected>中笔</option>
+                        <option value="7.5">粗笔</option>
+                    </select>
+                    <select id="pointerHold" aria-label="临时批注停留时间">
+                        <option value="800">留 0.8 秒</option>
+                        <option value="1800" selected>留 1.8 秒</option>
+                        <option value="3500">留 3.5 秒</option>
+                    </select>
+                </div>
+                <div class="pointer-tools">
+                    <div class="pointer-colors" role="group" aria-label="画笔颜色">
+                        <button type="button" data-pen-color="#ff4136" style="--pen-color:#ff4136" aria-label="亮红" title="亮红" aria-pressed="true"></button>
+                        <button type="button" data-pen-color="#ffdc00" style="--pen-color:#ffdc00" aria-label="荧光黄" title="荧光黄" aria-pressed="false"></button>
+                        <button type="button" data-pen-color="#2ecc40" style="--pen-color:#2ecc40" aria-label="荧光绿" title="荧光绿" aria-pressed="false"></button>
+                        <button type="button" data-pen-color="#00bfff" style="--pen-color:#00bfff" aria-label="亮蓝" title="亮蓝" aria-pressed="false"></button>
+                        <button type="button" data-pen-color="#fff" style="--pen-color:#fff" aria-label="纯白" title="纯白" aria-pressed="false"></button>
+                        <button type="button" data-pen-color="#111" style="--pen-color:#111" aria-label="黑色" title="黑色" aria-pressed="false"></button>
+                    </div>
+                    <button type="button" id="btnUndoStroke" title="撤销上一笔 (Alt+Z)">撤销</button>
+                    <button type="button" id="btnClearCanvas" title="清空教鞭笔迹 (Alt+X)">清空</button>
+                </div>
+            </div>
         </div>
 
         <div class="flex items-center justify-between pb-3 border-b border-slate-200 mb-4 flex-wrap gap-2">
@@ -604,7 +670,7 @@
                     </div>
                 </div>
                 <span class="mx-1 text-slate-300">|</span>
-                <button id="btnDraw" class="toolbar-btn bg-slate-100 text-slate-700 border-slate-300 font-bold">✏️ 电子教鞭</button>
+                <button type="button" id="btnDraw" aria-controls="drawToolbar" aria-pressed="false" class="toolbar-btn bg-slate-100 text-slate-700 border-slate-300 font-bold">✏️ 电子教鞭</button>
                 <button id="btnTogglePinyin" class="toolbar-btn bg-blue-100 text-blue-700 border-blue-300 font-bold" title="选中文字：无拼音则添加，有拼音则去除">✨ 拼音</button>
                 <!-- 新增：边打边注音模式按钮 -->
                 <button id="btnAutoPinyinMode" class="toolbar-btn bg-slate-100 text-slate-700 border-slate-300 font-bold" title="开启后，打字上屏自动带拼音">🔤 边打边注音: 关</button>
@@ -647,8 +713,8 @@
 
         <div class="relative flex-1 overflow-hidden rounded-lg border border-slate-200 bg-white" id="canvasWrapper">
             <div id="whiteboardScrollContainer">
+                <div id="drawSurface" aria-hidden="true"><canvas id="drawCanvas" width="0" height="0"></canvas></div>
                 <div id="whiteboardInnerWrapper">
-                    <canvas id="drawCanvas"></canvas>
                     <div id="whiteboardContent" contenteditable="true" class="w-full min-h-full text-xl md:text-2xl text-slate-700">
                         <p>欢迎使用！<br>1. 右侧输入关键词检索知识点。<br>2. 选中文字可加拼音、翻译，或开启“边打边注音”。<br>3. 支持直接粘贴截图，或上传本地文档。</p>
                     </div>
@@ -1747,12 +1813,10 @@
                 sidebarPanel.classList.remove('md:w-0', 'md:p-0', 'md:m-0', 'md:border-0', 'md:opacity-0', 'md:overflow-hidden');
                 sidebarPanel.classList.add('w-full', 'md:w-80', 'p-5', 'border', 'opacity-100');
                 document.getElementById('btnExpandSidebar').classList.add('hidden');
-                if (typeof isDrawMode !== 'undefined' && isDrawMode) setTimeout(resizeCanvas, 310);
             } else {
                 sidebarPanel.classList.add('md:w-0', 'md:p-0', 'md:m-0', 'md:border-0', 'md:opacity-0', 'md:overflow-hidden');
                 sidebarPanel.classList.remove('w-full', 'md:w-80', 'p-5', 'border', 'opacity-100');
                 document.getElementById('btnExpandSidebar').classList.remove('hidden');
-                if (typeof isDrawMode !== 'undefined' && isDrawMode) setTimeout(resizeCanvas, 310);
             }
         }
 
@@ -4409,84 +4473,439 @@ ${sourceText}`;
         function fallbackCopy(text) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px'; document.body.appendChild(ta); ta.select(); try { const ok = document.execCommand('copy'); alert(ok ? '已复制！' : '复制失败'); } catch (e) { alert('复制失败'); } document.body.removeChild(ta); }
 
         window.__wbSaveHistory = saveHistoryImmediate;
+
+        const annotationCanvas = document.getElementById('drawCanvas');
+        const annotationContext = annotationCanvas.getContext('2d');
+        const pointerToolbar = document.getElementById('drawToolbar');
+        const pointerButton = document.getElementById('btnDraw');
+        const pointerGrip = document.getElementById('pointerGrip');
+        const pointerControls = document.getElementById('pointerControls');
+        const pointerMode = document.getElementById('pointerMode');
+        const pointerLight = document.getElementById('pointerLight');
+        const pointerStyle = document.getElementById('pointerStyle');
+        const pointerShape = document.getElementById('pointerShape');
+        const pointerWidth = document.getElementById('pointerWidth');
+        const pointerHold = document.getElementById('pointerHold');
+        const pointerColors = [...pointerToolbar.querySelectorAll('[data-pen-color]')];
+        const annotations = [];
+        const trail = [];
+        const fadeDuration = 800;
+        let pointerEnabled = false;
+        let laserEnabled = true;
+        let colorIndex = 0;
+        let activeAnnotation = null;
+        let hover = null;
+        let frame = null;
+        let width = 0;
+        let height = 0;
+        let ratio = 1;
+        let toolbarMoved = false;
+        let drag = null;
+
         window.__wbResizeCanvas = resizeCanvas;
 
-        const canvas = document.getElementById('drawCanvas');
-        const ctx = canvas.getContext('2d');
-        let isDrawing = false, isDrawMode = false, penColor = '#ef4444';
-        let strokes = [];
-        let dpr = window.devicePixelRatio || 1;
+        function requestAnnotationFrame() {
+            if (frame === null) frame = requestAnimationFrame(paintAnnotations);
+        }
 
         function resizeCanvas() {
-            const rect = innerWrapper.getBoundingClientRect();
-            const cssW = Math.max(1, rect.width), cssH = Math.max(1, rect.height);
-            dpr = window.devicePixelRatio || 1;
-            canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
-            canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0); redraw();
+            width = scrollContainer.clientWidth;
+            height = scrollContainer.clientHeight;
+            ratio = window.devicePixelRatio || 1;
+            const pixelWidth = Math.round(width * ratio);
+            const pixelHeight = Math.round(height * ratio);
+            if (annotationCanvas.width !== pixelWidth || annotationCanvas.height !== pixelHeight) {
+                annotationCanvas.width = pixelWidth;
+                annotationCanvas.height = pixelHeight;
+            }
+            annotationCanvas.style.width = width + 'px';
+            annotationCanvas.style.height = height + 'px';
+            requestAnnotationFrame();
         }
-        function redraw() {
-            ctx.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
-            strokes.forEach(s => {
-                if (s.points.length === 0) return;
-                ctx.beginPath(); ctx.strokeStyle = s.color; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-                ctx.moveTo(s.points[0].x, s.points[0].y);
-                for (let i = 1; i < s.points.length; i++) ctx.lineTo(s.points[i].x, s.points[i].y);
+
+        function paintInk(item, alpha) {
+            const ctx = annotationContext;
+            const first = item.points[0];
+            const end = item.points[item.points.length - 1];
+            ctx.save();
+            ctx.globalAlpha = alpha * 0.95;
+            ctx.strokeStyle = ctx.fillStyle = item.color;
+            ctx.lineWidth = item.width;
+            ctx.lineCap = ctx.lineJoin = 'round';
+            ctx.beginPath();
+            if (item.shape === 'freehand') {
+                if (item.points.length === 1) {
+                    ctx.arc(first.x, first.y, item.width / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    ctx.moveTo(first.x, first.y);
+                    for (let i = 1; i < item.points.length; i++) {
+                        ctx.lineTo(item.points[i].x, item.points[i].y);
+                    }
+                    ctx.stroke();
+                }
+            } else if (item.shape === 'rect') {
+                const w = Math.abs(end.x - first.x);
+                const h = Math.abs(end.y - first.y);
+                if (w > 0 && h > 0) {
+                    ctx.roundRect(Math.min(first.x, end.x), Math.min(first.y, end.y), w, h, Math.min(8, w / 2, h / 2));
+                    ctx.globalAlpha = alpha * 0.14;
+                    ctx.fill();
+                    ctx.globalAlpha = alpha * 0.95;
+                    ctx.stroke();
+                }
+            } else {
+                const distance = Math.hypot(end.x - first.x, end.y - first.y);
+                if (distance >= 6) {
+                    const angle = Math.atan2(end.y - first.y, end.x - first.x);
+                    const head = Math.min(distance * 0.65, Math.max(14, item.width * 3.6));
+                    ctx.moveTo(first.x, first.y);
+                    ctx.lineTo(end.x - head * 0.65 * Math.cos(angle), end.y - head * 0.65 * Math.sin(angle));
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(end.x, end.y);
+                    for (const side of [-0.45, 0.45]) {
+                        ctx.lineTo(end.x - head * Math.cos(angle + side), end.y - head * Math.sin(angle + side));
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
+
+        function paintLaser(now) {
+            const ctx = annotationContext;
+            const { x, y } = hover;
+            if (pointerStyle.value === 'spotlight') {
+                ctx.fillStyle = 'rgba(15, 23, 42, .48)';
+                ctx.beginPath();
+                ctx.rect(0, 0, width, height);
+                ctx.moveTo(x + 90, y);
+                ctx.arc(x, y, 90, 0, Math.PI * 2);
+                ctx.fill('evenodd');
+                return;
+            }
+            if (pointerStyle.value === 'ring') {
+                ctx.fillStyle = 'rgba(255, 220, 0, .18)';
+                ctx.strokeStyle = '#e5a700';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(x, y, 28, 0, Math.PI * 2);
+                ctx.fill();
                 ctx.stroke();
+                return;
+            }
+            ctx.lineCap = 'round';
+            for (let i = 1; i < trail.length; i++) {
+                const previous = trail[i - 1];
+                const point = trail[i];
+                const strength = Math.max(0, 1 - (now - previous.time) / 180);
+                ctx.strokeStyle = 'rgba(255, 40, 40, ' + strength * 0.68 + ')';
+                ctx.lineWidth = 1 + strength * 5;
+                ctx.beginPath();
+                ctx.moveTo(previous.x, previous.y);
+                ctx.lineTo(point.x, point.y);
+                ctx.stroke();
+            }
+            const glow = ctx.createRadialGradient(x, y, 0, x, y, 22);
+            glow.addColorStop(0, '#fff');
+            glow.addColorStop(0.3, 'rgba(255, 30, 30, .9)');
+            glow.addColorStop(1, 'rgba(255, 0, 0, 0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(x - 22, y - 22, 44, 44);
+        }
+
+        function paintAnnotations(now) {
+            frame = null;
+            const ctx = annotationContext;
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+            while (trail.length && now - trail[0].time >= 180) trail.shift();
+            const showLaser = pointerEnabled && laserEnabled && pointerMode.value === 'browse' && hover;
+            if (showLaser) paintLaser(now);
+
+            ctx.save();
+            ctx.translate(-scrollContainer.scrollLeft, -scrollContainer.scrollTop);
+            for (let index = annotations.length - 1; index >= 0; index--) {
+                if (annotations[index].expires <= now) annotations.splice(index, 1);
+            }
+            let hasTemporaryInk = false;
+            for (const item of annotations) {
+                const alpha = Math.min(1, (item.expires - now) / fadeDuration);
+                paintInk(item, alpha);
+                if (item.expires !== Infinity) hasTemporaryInk = true;
+            }
+            if (activeAnnotation) paintInk(activeAnnotation, 1);
+            ctx.restore();
+            if (hasTemporaryInk || (showLaser && pointerStyle.value === 'laser' && trail.length > 1)) {
+                requestAnnotationFrame();
+            }
+        }
+
+        function viewportPoint(event) {
+            const rect = scrollContainer.getBoundingClientRect();
+            return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        }
+
+        function boardPoint(point) {
+            return {
+                x: Math.max(0, Math.min(width, point.x)) + scrollContainer.scrollLeft,
+                y: Math.max(0, Math.min(height, point.y)) + scrollContainer.scrollTop
+            };
+        }
+
+        function selectedShape(event) {
+            if (event.shiftKey) return 'rect';
+            if (event.ctrlKey) return 'arrow';
+            return pointerShape.value;
+        }
+
+        function beginAnnotation(point, shape, temporary, pointerId = null) {
+            activeAnnotation = {
+                shape, temporary, pointerId,
+                color: pointerColors[colorIndex].dataset.penColor,
+                width: Number(pointerWidth.value),
+                points: [boardPoint(point)],
+                expires: Infinity
+            };
+            requestAnnotationFrame();
+        }
+
+        function extendAnnotation(point) {
+            const next = boardPoint(point);
+            const points = activeAnnotation.points;
+            const last = points[points.length - 1];
+            if (activeAnnotation.shape === 'freehand') {
+                if (next.x !== last.x || next.y !== last.y) points.push(next);
+            } else {
+                points[1] = next;
+            }
+            requestAnnotationFrame();
+        }
+
+        function finishAnnotation(keep = true) {
+            const item = activeAnnotation;
+            if (!item) return;
+            activeAnnotation = null;
+            if (item.pointerId !== null && annotationCanvas.hasPointerCapture(item.pointerId)) {
+                annotationCanvas.releasePointerCapture(item.pointerId);
+            }
+            if (keep) {
+                const start = item.points[0];
+                const end = item.points[item.points.length - 1];
+                const usable = item.shape === 'freehand'
+                    ? !item.temporary || item.points.length > 1
+                    : Math.hypot(end.x - start.x, end.y - start.y) >= 8;
+                if (usable) {
+                    if (item.temporary) item.expires = performance.now() + Number(pointerHold.value) + fadeDuration;
+                    annotations.push(item);
+                }
+            }
+            requestAnnotationFrame();
+        }
+
+        function resetHover() {
+            hover = null;
+            trail.length = 0;
+            if (activeAnnotation?.pointerId === null) finishAnnotation();
+            requestAnnotationFrame();
+        }
+
+        function setPointerMode(mode) {
+            finishAnnotation();
+            resetHover();
+            pointerMode.value = mode;
+            annotationCanvas.classList.toggle('active', pointerEnabled && mode !== 'browse');
+        }
+
+        function placeToolbar(left, top) {
+            const maxLeft = Math.max(8, window.innerWidth - pointerToolbar.offsetWidth - 8);
+            const maxTop = Math.max(8, window.innerHeight - pointerToolbar.offsetHeight - 8);
+            pointerToolbar.style.left = Math.min(Math.max(8, left), maxLeft) + 'px';
+            pointerToolbar.style.top = Math.min(Math.max(8, top), maxTop) + 'px';
+        }
+
+        function positionToolbar() {
+            if (!pointerEnabled) return;
+            const boardBounds = scrollContainer.getBoundingClientRect();
+            const toolbarBounds = pointerToolbar.getBoundingClientRect();
+            placeToolbar(
+                toolbarMoved ? toolbarBounds.left : boardBounds.right - toolbarBounds.width - 12,
+                toolbarMoved ? toolbarBounds.top : boardBounds.top + 12
+            );
+        }
+
+        function syncLaserButton() {
+            pointerLight.setAttribute('aria-pressed', String(laserEnabled));
+            pointerLight.textContent = laserEnabled ? '教鞭开' : '教鞭关';
+        }
+
+        function setPointerEnabled(enabled) {
+            pointerEnabled = enabled;
+            pointerToolbar.hidden = !enabled;
+            pointerButton.classList.toggle('btn-draw-active', enabled);
+            pointerButton.setAttribute('aria-pressed', String(enabled));
+            setPointerMode('browse');
+            if (enabled) {
+                resizeCanvas();
+                positionToolbar();
+            } else {
+                for (let index = annotations.length - 1; index >= 0; index--) {
+                    if (annotations[index].temporary) annotations.splice(index, 1);
+                }
+                pointerButton.focus({ preventScroll: true });
+            }
+        }
+
+        function choosePenColor(index, enterWritingMode) {
+            colorIndex = index;
+            pointerColors.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+            if (enterWritingMode && pointerMode.value === 'browse') setPointerMode('write');
+        }
+
+        function undoAnnotation() {
+            if (activeAnnotation) finishAnnotation(false);
+            else annotations.pop();
+            requestAnnotationFrame();
+        }
+
+        function clearAnnotations() {
+            finishAnnotation(false);
+            annotations.length = 0;
+            requestAnnotationFrame();
+        }
+
+        pointerButton.addEventListener('click', () => setPointerEnabled(!pointerEnabled));
+        document.getElementById('btnClosePointer').addEventListener('click', () => setPointerEnabled(false));
+        document.getElementById('btnUndoStroke').addEventListener('click', undoAnnotation);
+        document.getElementById('btnClearCanvas').addEventListener('click', clearAnnotations);
+        pointerMode.addEventListener('change', () => setPointerMode(pointerMode.value));
+        pointerLight.addEventListener('click', () => {
+            laserEnabled = !laserEnabled;
+            trail.length = 0;
+            syncLaserButton();
+            requestAnnotationFrame();
+        });
+        pointerStyle.addEventListener('change', () => {
+            trail.length = 0;
+            requestAnnotationFrame();
+        });
+        pointerColors.forEach((button, index) => {
+            button.addEventListener('click', () => choosePenColor(index, true));
+        });
+
+        pointerGrip.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || !event.isPrimary) return;
+            const rect = pointerToolbar.getBoundingClientRect();
+            drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false, released: false };
+            pointerGrip.setPointerCapture(event.pointerId);
+        });
+        window.addEventListener('pointermove', event => {
+            if (!drag || drag.released || drag.id !== event.pointerId) return;
+            const dx = event.clientX - drag.x;
+            const dy = event.clientY - drag.y;
+            if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+            drag.moved = toolbarMoved = true;
+            placeToolbar(drag.left + dx, drag.top + dy);
+        }, true);
+        window.addEventListener('pointerup', event => {
+            if (drag?.id === event.pointerId) drag.released = true;
+        }, true);
+        window.addEventListener('pointercancel', event => {
+            if (drag?.id === event.pointerId) drag = null;
+        }, true);
+        pointerGrip.addEventListener('click', event => {
+            if (event.detail !== 0 && drag?.moved) return;
+            pointerControls.hidden = !pointerControls.hidden;
+            pointerGrip.setAttribute('aria-expanded', String(!pointerControls.hidden));
+            pointerGrip.textContent = pointerControls.hidden ? '⋮⋮ 展开教鞭' : '⋮⋮ 收起教鞭';
+            positionToolbar();
+        });
+
+        annotationCanvas.addEventListener('pointerdown', event => {
+            if (!pointerEnabled || pointerMode.value === 'browse' || event.button !== 0 || !event.isPrimary || activeAnnotation) return;
+            event.preventDefault();
+            annotationCanvas.setPointerCapture(event.pointerId);
+            beginAnnotation(viewportPoint(event), selectedShape(event), pointerMode.value === 'temporary', event.pointerId);
+        });
+        annotationCanvas.addEventListener('pointermove', event => {
+            if (activeAnnotation?.pointerId === event.pointerId) extendAnnotation(viewportPoint(event));
+        });
+        annotationCanvas.addEventListener('pointerup', event => {
+            if (activeAnnotation?.pointerId !== event.pointerId) return;
+            extendAnnotation(viewportPoint(event));
+            finishAnnotation();
+        });
+        for (const type of ['pointercancel', 'lostpointercapture']) {
+            annotationCanvas.addEventListener(type, event => {
+                if (activeAnnotation?.pointerId === event.pointerId) finishAnnotation(false);
             });
         }
-        function getPos(e) {
-            const rect = canvas.getBoundingClientRect();
-            return { x: (e.touches ? e.touches[0].clientX : e.clientX) - rect.left, y: (e.touches ? e.touches[0].clientY : e.clientY) - rect.top };
-        }
-        function startStroke(e) {
-            if (!isDrawMode) return;
-            e.stopPropagation();
-            e.preventDefault();
-            isDrawing = true; const p = getPos(e); strokes.push({ color: penColor, points: [p] });
-            ctx.beginPath(); ctx.strokeStyle = penColor; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.moveTo(p.x, p.y);
-        }
-        function moveStroke(e) {
-            if (!isDrawing) return;
-            if (e.touches) e.preventDefault();
-            const p = getPos(e); 
-            const cur = strokes[strokes.length - 1]; 
-            cur.points.push(p);
-            ctx.lineTo(p.x, p.y); 
-            ctx.stroke();
-        }
-        function endStroke(e) { if (e && e.touches) e.preventDefault(); isDrawing = false; }
-
-        canvas.addEventListener('mousedown', startStroke);
-        canvas.addEventListener('mousemove', moveStroke);
-        window.addEventListener('mouseup', endStroke);
-        canvas.addEventListener('touchstart', startStroke, { passive: false });
-        canvas.addEventListener('touchmove', moveStroke, { passive: false });
-        canvas.addEventListener('touchend', endStroke, { passive: false });
-        canvas.addEventListener('touchcancel', endStroke, { passive: false });
-
-        document.getElementById('btnDraw').addEventListener('click', function() {
-            isDrawMode = !isDrawMode; this.classList.toggle('btn-draw-active'); canvas.classList.toggle('active');
-            document.getElementById('drawToolbar').style.display = isDrawMode ? 'flex' : 'none';
-            whiteboard.style.pointerEvents = isDrawMode ? 'none' : 'auto';
-            if (isDrawMode) resizeCanvas();
+        scrollContainer.addEventListener('pointermove', event => {
+            if (!pointerEnabled || pointerMode.value !== 'browse' || event.pointerType === 'touch') return;
+            hover = viewportPoint(event);
+            if (laserEnabled && pointerStyle.value === 'laser') {
+                trail.push({ ...hover, time: performance.now() });
+                if (trail.length > 12) trail.shift();
+            }
+            if (event.altKey && !event.getModifierState('AltGraph') && event.buttons === 0) {
+                const shape = selectedShape(event);
+                if (activeAnnotation && activeAnnotation.shape !== shape) finishAnnotation();
+                if (!activeAnnotation) beginAnnotation(hover, shape, true);
+                else extendAnnotation(hover);
+            } else {
+                finishAnnotation();
+            }
+            requestAnnotationFrame();
         });
+        scrollContainer.addEventListener('pointerleave', resetHover);
+        scrollContainer.addEventListener('scroll', resizeCanvas, { passive: true });
+        window.addEventListener('blur', () => {
+            drag = null;
+            finishAnnotation();
+            resetHover();
+        });
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            positionToolbar();
+        });
+        new ResizeObserver(() => {
+            resizeCanvas();
+            if (!toolbarMoved) positionToolbar();
+        }).observe(scrollContainer);
 
-        document.querySelectorAll('.color-btn').forEach(el => {
-            el.addEventListener('click', function() {
-                penColor = this.dataset.color; document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active')); this.classList.add('active');
-            });
+        document.addEventListener('keydown', event => {
+            if (!pointerEnabled || !event.altKey || event.metaKey || event.isComposing || event.getModifierState('AltGraph')) return;
+            if (event.target instanceof Element && event.target.closest('input, textarea, select, [role="dialog"]') && !pointerToolbar.contains(event.target)) return;
+            if (event.key === 'Alt' && pointerMode.value === 'browse' && hover && !activeAnnotation) {
+                beginAnnotation(hover, selectedShape(event), true);
+                return;
+            }
+            if (event.ctrlKey || event.shiftKey) return;
+            const shortcuts = {
+                q: () => pointerLight.click(),
+                d: () => setPointerMode(pointerMode.value === 'write' ? 'browse' : 'write'),
+                w: () => {
+                    pointerStyle.selectedIndex = (pointerStyle.selectedIndex + 1) % pointerStyle.options.length;
+                    pointerStyle.dispatchEvent(new Event('change'));
+                },
+                c: () => choosePenColor((colorIndex + 1) % pointerColors.length, false),
+                z: undoAnnotation,
+                x: clearAnnotations,
+                escape: () => setPointerEnabled(false)
+            };
+            const action = Object.hasOwn(shortcuts, event.key.toLowerCase()) && shortcuts[event.key.toLowerCase()];
+            if (!action) return;
+            event.preventDefault();
+            if (event.repeat) return;
+            if (activeAnnotation?.pointerId === null) finishAnnotation(false);
+            action();
+        }, true);
+        document.addEventListener('keyup', event => {
+            if (!event.altKey && activeAnnotation?.pointerId === null) finishAnnotation();
         });
-        document.getElementById('btnClearCanvas').addEventListener('click', function() { strokes = []; redraw(); });
-        document.getElementById('btnUndoStroke').addEventListener('click', function() { strokes.pop(); redraw(); });
-        
-        window.addEventListener('resize', () => { if (isDrawMode) resizeCanvas(); });
-        window.addEventListener('load', () => { if (isDrawMode) resizeCanvas(); });
-        
-        const observer = new MutationObserver(() => {
-            if (isDrawMode) resizeCanvas();
-        });
-        observer.observe(whiteboard, { childList: true, subtree: true, characterData: true });
+        resizeCanvas();
 
         function sendWorksheetVocabularyToFrame() {
             const frame = document.getElementById('worksheetFrame');

@@ -4150,6 +4150,12 @@ ${sourceText}`;
         document.getElementById('btnGenNotes').addEventListener('click', async function() {
             const apiKey = apiKeyInput.value.trim(); 
             let sourceText = whiteboard.innerText.trim();
+            const cardBoardEntries = Array.isArray(window.__zikaRetainedBoardEntries) ? window.__zikaRetainedBoardEntries : [];
+            const cardBoardText = cardBoardEntries.length
+                ? `【字卡课堂留存板书】\n${cardBoardEntries.map((item, index) => `${index + 1}. 汉字：${item.hanzi}\n拼音：${item.pinyin || ''}${item.translation ? `\n译文：${item.translation}` : ''}`).join('\n\n')}`
+                : '';
+            const cardBoardPrompt = cardBoardText ? `\n\n${cardBoardText}\n请将这些留存板书也整理进课堂笔记，保留每条汉字、拼音和已有译文。` : '';
+            if (cardBoardText) sourceText = [sourceText, cardBoardText].filter(Boolean).join('\n\n');
             const imageBase64 = getImageFromBoard(); 
             const coreVocabs = getCoreVocabularies();
             const vocabPrompt = coreVocabs.length > 0 ? `\n【本课核心词汇】请务必在生成的词汇表及练习部分重点提取和展示以下词汇：${coreVocabs.join('、')}` : '';
@@ -4174,7 +4180,7 @@ ${sourceText}`;
             let prompt = "";
             if (imageBase64) {
                 prompt = `请提取图片中的所有教学文字、语法和例句。然后严格按照以下要求，生成结构化复习笔记。
-${vocabPrompt}
+${vocabPrompt}${cardBoardPrompt}
 【致命规则】：绝不能合并、删减或修改图片上的任何一个例句！图片上有多少句，你就必须输出多少句！绝对不能写“（严格三行对照）”之类的提示词！
 【排版要求】每个例句独占一组三行，依次使用以下标签。相邻例句之间空一行，标题、用法说明和练习题不使用这些标签。不要重复中文例句：
 中文：例句原文
@@ -4203,7 +4209,7 @@ ${vocabPrompt}
 ...`;
             } else {
                 prompt = `你是一位拥有10年经验的国际中文教师。请严格根据白板语料生成结构化复习笔记。
-${vocabPrompt}
+${vocabPrompt}${cardBoardPrompt}
 【致命规则】：绝不能合并、删减或修改白板上的任何一个例句！白板上写了多少句，你就必须输出多少句！绝对不能写“（严格三行对照）”之类的提示词！
 【排版要求】每个例句独占一组三行，依次使用以下标签。相邻例句之间空一行，标题、用法说明和练习题不使用这些标签。不要重复中文例句：
 中文：例句原文
@@ -4595,6 +4601,26 @@ ${sourceText}`;
         const zikaFrame = document.getElementById('zikaFrame');
         const zikaOrigin = new URL(zikaFrame.src).origin;
         let zikaAiPort = null;
+        let zikaBoardPort = null;
+        window.__zikaRetainedBoardEntries = [];
+        function closeZikaBoardConnection() {
+            if (zikaBoardPort) { zikaBoardPort.close(); zikaBoardPort = null; }
+        }
+        function connectZikaBoard() {
+            if (!zikaModal.open || !zikaFrame.contentWindow) return;
+            closeZikaBoardConnection();
+            const { port1, port2 } = new MessageChannel();
+            zikaBoardPort = port1;
+            port1.onmessage = ({ data }) => {
+                if (port1 !== zikaBoardPort || data?.type !== 'retained-board' || !Array.isArray(data.entries)) return;
+                window.__zikaRetainedBoardEntries = data.entries.slice(0, 200).map(item => ({
+                    hanzi: String(item?.hanzi || '').trim().slice(0, 500),
+                    pinyin: String(item?.pinyin || '').trim().slice(0, 1000),
+                    translation: String(item?.translation || '').trim().slice(0, 2000)
+                })).filter(item => item.hanzi);
+            };
+            zikaFrame.contentWindow.postMessage({ type: 'jwb-zika-board-v1' }, zikaOrigin, [port2]);
+        }
 
         function zikaAiStatus() {
             const option = modelProviderSelect.selectedOptions[0];
@@ -4610,6 +4636,7 @@ ${sourceText}`;
         }
 
         function closeZikaAiConnection() {
+            closeZikaBoardConnection();
             if (zikaAiPort) {
                 zikaAiPort.postMessage({ type: 'status', state: 'disconnected' });
                 zikaAiPort.close();
@@ -4659,6 +4686,7 @@ ${sourceText}`;
                 }
             };
             zikaFrame.contentWindow.postMessage({ type: 'jwb-zika-ai-v1', ...zikaAiStatus() }, zikaOrigin, [port2]);
+            connectZikaBoard();
         }
 
         zikaFrame.addEventListener('load', connectZikaAi);

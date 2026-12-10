@@ -12,6 +12,183 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.js"></script>
 <script src="./jwb-document-export.js"></script>
+<script>
+window.JwbDocumentExport = window.JwbDocumentExport || (function() {
+    function esc(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function addRubyToChinese(zhText) {
+        const text = String(zhText || '').trim();
+        if (!text) return '';
+        if (typeof window.pinyinPro === 'undefined' || typeof window.pinyinPro.pinyin !== 'function') {
+            return esc(text);
+        }
+        try {
+            const chars = Array.from(text);
+            const pys = window.pinyinPro.pinyin(text, { toneType: 'symbol', type: 'array' });
+            if (!Array.isArray(pys) || pys.length !== chars.length) return esc(text);
+            return chars.map((ch, i) => {
+                if (/[一-龥]/.test(ch)) {
+                    return `<ruby>${esc(ch)}<rt>${esc(pys[i] || '')}</rt></ruby>`;
+                }
+                return esc(ch);
+            }).join('');
+        } catch (e) {
+            return esc(text);
+        }
+    }
+
+    function renderNotes(noteMarkdown, renderMarkdown) {
+        const lines = String(noteMarkdown || '').replace(/
+/g, '
+').split('
+');
+        const chunks = [];
+        let mdBuffer = [];
+
+        const flushMd = () => {
+            const block = mdBuffer.join('
+').trim();
+            mdBuffer = [];
+            if (!block) return;
+            chunks.push(typeof renderMarkdown === 'function' ? renderMarkdown(block) : `<p>${esc(block).replace(/
+/g, '<br>')}</p>`);
+        };
+
+        let i = 0;
+        while (i < lines.length) {
+            const rawLine = lines[i];
+            const trimmed = rawLine.trim();
+
+            const zhMatch = trimmed.match(/^(?:[-*]\s*)?(?:\*\*)?(?:中文|Chinese)\s*[:：](?:\*\*)?\s*(.+)$/i);
+            if (zhMatch) {
+                flushMd();
+                const zh = zhMatch[1].trim();
+                let py = '';
+                let en = '';
+                let nextIdx = i + 1;
+
+                while (nextIdx < lines.length) {
+                    const nt = lines[nextIdx].trim();
+                    if (!nt) { nextIdx++; break; }
+                    const pyMatch = nt.match(/^(?:[-*]\s*)?(?:\*\*)?(?:拼音|Pinyin)\s*[:：](?:\*\*)?\s*(.+)$/i);
+                    const enMatch = nt.match(/^(?:[-*]\s*)?(?:\*\*)?(?:译文|英文|英语|翻译|Translation|English)\s*[:：](?:\*\*)?\s*(.+)$/i);
+                    if (pyMatch && !py) {
+                        py = pyMatch[1].trim();
+                        nextIdx++;
+                    } else if (enMatch && !en) {
+                        en = enMatch[1].trim();
+                        nextIdx++;
+                    } else {
+                        break;
+                    }
+                }
+
+                chunks.push(
+                    `<div class="triple-line">` +
+                    `<div class="head-zh">${addRubyToChinese(zh)}</div>` +
+                    (py ? `<div class="py">${esc(py)}</div>` : '') +
+                    (en ? `<div class="en">${esc(en)}</div>` : '') +
+                    `</div>`
+                );
+                i = nextIdx;
+                continue;
+            }
+
+            if (/^\d+[、.．]\s*【.+】/.test(trimmed)) {
+                flushMd();
+                chunks.push(`<div class="grammar-point">${esc(trimmed)}</div>`);
+                i++;
+                continue;
+            }
+
+            if (/^【用法说明\s*\/\s*Usage】/i.test(trimmed)) {
+                flushMd();
+                chunks.push(`<div class="grammar-usage">${esc(trimmed)}</div>`);
+                i++;
+                continue;
+            }
+
+            mdBuffer.push(rawLine);
+            i++;
+        }
+        flushMd();
+        return chunks.join('
+');
+    }
+
+    function buildDocument(contentHtml, fileName, styleCss = '', traditional = false) {
+        const langAttr = traditional ? 'zh-Hant' : 'zh-CN';
+        return `<!DOCTYPE html>
+<html lang="${langAttr}" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<title>${esc(fileName || '课堂笔记')}</title>
+<style>${styleCss}</style>
+</head>
+<body>
+${contentHtml}
+</body>
+</html>`;
+    }
+
+    function download(documentHtml, fileName, format = 'docx') {
+        const safeName = String(fileName || '课堂笔记').replace(/[\/:*?"<>|]/g, '_');
+        if (format === 'pdf') {
+            const win = window.open('', '_blank', 'width=920,height=780');
+            if (!win) {
+                throw new Error('浏览器拦截了打印窗口，请在地址栏允许弹出窗口后重试。');
+            }
+            const printableHtml = documentHtml.replace(
+                /<body[^>]*>/i,
+                `$&<div class="pdf-print-bar" style="position:sticky;top:0;z-index:999;background:#ecfdf5;border:1px solid #a7f3d0;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:10px;font-family:'PingFang SC','Microsoft YaHei',sans-serif;font-size:13px;"><button type="button" onclick="window.print()" style="padding:6px 14px;border-radius:6px;background:#059669;color:#fff;font-weight:bold;border:none;cursor:pointer;">🖨️ 打印 / 另存为 PDF</button><span style="color:#065f46;">提示：在打印窗口的目标打印机中选择「另存为 PDF」即可保存。</span></div><style>@media print{.pdf-print-bar{display:none!important;}}</style>`
+            );
+            win.document.open();
+            win.document.write(printableHtml);
+            win.document.close();
+            return true;
+        }
+
+        let blob;
+        let ext = 'docx';
+        if (window.htmlDocx && typeof window.htmlDocx.asBlob === 'function') {
+            blob = window.htmlDocx.asBlob(documentHtml);
+        } else {
+            blob = new Blob(['﻿', documentHtml], { type: 'application/msword;charset=utf-8' });
+            ext = 'doc';
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${safeName}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        return true;
+    }
+
+    function formatCloze(container) {
+        if (!container) return;
+        container.querySelectorAll('span').forEach(sp => {
+            if (sp.style && sp.style.borderBottom && sp.style.borderBottom.includes('solid')) {
+                const label = sp.textContent.trim();
+                if (/^\(\d+\)$/.test(label)) {
+                    sp.textContent = `${label}________`;
+                    sp.style.borderBottom = 'none';
+                }
+            }
+        });
+    }
+
+    return { renderNotes, buildDocument, download, formatCloze };
+})();
+</script>
 
 <style>
     /* ========== 提取自 Tailwind 的基础样式 ========== */
@@ -973,7 +1150,13 @@
 <dialog id="zikaModal" aria-labelledby="zikaTitle">
     <header class="zika-header">
         <h2 id="zikaTitle">🈶 每日一字 · 汉字字卡生成器</h2>
-        <button type="button" class="zika-return" onclick="closeZikaModal()" autofocus>返回白板</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <label class="zika-return" style="display:inline-flex;align-items:center;gap:4px;" title="本地测试时，选择电脑上的 daily_hanzi_flashcard-v41.html 加载">
+                📂 加载本地字卡测试
+                <input type="file" id="zikaLocalFileInput" accept=".html,.htm" style="display:none;">
+            </label>
+            <button type="button" class="zika-return" onclick="closeZikaModal()" autofocus>返回白板</button>
+        </div>
     </header>
     <iframe id="zikaFrame" title="每日一字 · 汉字字卡生成器" src="https://chaulede.github.io/ZIKA/?jwb-ai=2" allow="fullscreen"></iframe>
 </dialog>
@@ -1009,7 +1192,7 @@
         { account: "lily", password: "123456" },
         { account: "ylps", password: "123456" },
         { account: "qgz", password: "123456" },
-        { account: "vong", password: "1984" },
+        { account: "vong", password: "19847906" },
         { account: "yang", password: "123456" },
         { account: "yuran", password: "123456" },
         { account: "margo", password: "123456" },
@@ -4150,12 +4333,17 @@ ${sourceText}`;
         document.getElementById('btnGenNotes').addEventListener('click', async function() {
             const apiKey = apiKeyInput.value.trim(); 
             let sourceText = whiteboard.innerText.trim();
+            const isDefaultWelcome = /^欢迎使用！\s*1\.\s*右侧输入关键词检索知识点。/.test(sourceText) && sourceText.length < 140;
             const cardBoardEntries = Array.isArray(window.__zikaRetainedBoardEntries) ? window.__zikaRetainedBoardEntries : [];
             const cardBoardText = cardBoardEntries.length
                 ? `【字卡课堂留存板书】\n${cardBoardEntries.map((item, index) => `${index + 1}. 汉字：${item.hanzi}\n拼音：${item.pinyin || ''}${item.translation ? `\n译文：${item.translation}` : ''}`).join('\n\n')}`
                 : '';
-            const cardBoardPrompt = cardBoardText ? `\n\n${cardBoardText}\n请将这些留存板书也整理进课堂笔记，保留每条汉字、拼音和已有译文。` : '';
-            if (cardBoardText) sourceText = [sourceText, cardBoardText].filter(Boolean).join('\n\n');
+            const cardBoardPrompt = cardBoardText
+                ? `\n\n${cardBoardText}\n【重要关联要求】：以上【字卡课堂留存板书】是老师在「字卡」课堂中亲手书写并留存的板书内容！你必须将其中每一条（包括汉字/词句、拼音和译文）完整整理进本次复习笔记的“一、核心词汇”与“三、典型例句”中，绝不能遗漏任何一条！`
+                : '';
+            if (cardBoardText) {
+                sourceText = isDefaultWelcome ? cardBoardText : [sourceText, cardBoardText].filter(Boolean).join('\n\n');
+            }
             const imageBase64 = getImageFromBoard(); 
             const coreVocabs = getCoreVocabularies();
             const vocabPrompt = coreVocabs.length > 0 ? `\n【本课核心词汇】请务必在生成的词汇表及练习部分重点提取和展示以下词汇：${coreVocabs.join('、')}` : '';
@@ -4599,10 +4787,53 @@ ${sourceText}`;
 
         const zikaModal = document.getElementById('zikaModal');
         const zikaFrame = document.getElementById('zikaFrame');
-        const zikaOrigin = new URL(zikaFrame.src).origin;
+        function getZikaTargetOrigin() {
+            try {
+                const u = new URL(zikaFrame.src, window.location.href);
+                if (u.protocol === 'blob:' || u.protocol === 'file:' || !u.origin || u.origin === 'null') return '*';
+                return u.origin;
+            } catch (e) {
+                return '*';
+            }
+        }
+        let zikaLocalBlobUrl = null;
+        document.getElementById('zikaLocalFileInput')?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            if (zikaLocalBlobUrl) URL.revokeObjectURL(zikaLocalBlobUrl);
+            zikaLocalBlobUrl = URL.createObjectURL(file);
+            zikaFrame.src = zikaLocalBlobUrl;
+            e.target.value = '';
+        });
         let zikaAiPort = null;
         let zikaBoardPort = null;
         window.__zikaRetainedBoardEntries = [];
+        function updateZikaRetainedEntries(rawEntries) {
+            if (!Array.isArray(rawEntries)) return;
+            window.__zikaRetainedBoardEntries = rawEntries.slice(0, 200).map(item => ({
+                hanzi: String(item?.hanzi || '').trim().slice(0, 500),
+                pinyin: String(item?.pinyin || '').trim().slice(0, 1000),
+                translation: String(item?.translation || '').trim().slice(0, 2000)
+            })).filter(item => item.hanzi);
+
+            const count = window.__zikaRetainedBoardEntries.length;
+            const openBtn = document.getElementById('btnOpenZika');
+            const titleEl = document.getElementById('zikaTitle');
+            if (openBtn) {
+                openBtn.textContent = count > 0 ? `🈶 字卡 (${count}条板书)` : '🈶 字卡';
+            }
+            if (titleEl) {
+                titleEl.textContent = count > 0
+                    ? `🈶 每日一字 · 汉字字卡生成器（已同步 ${count} 条板书到白板笔记）`
+                    : '🈶 每日一字 · 汉字字卡生成器';
+            }
+        }
+        window.addEventListener('message', (event) => {
+            if (zikaFrame.contentWindow && event.source !== zikaFrame.contentWindow) return;
+            if (event.data?.type === 'jwb-zika-retained-board-fallback' && Array.isArray(event.data.entries)) {
+                updateZikaRetainedEntries(event.data.entries);
+            }
+        });
         function closeZikaBoardConnection() {
             if (zikaBoardPort) { zikaBoardPort.close(); zikaBoardPort = null; }
         }
@@ -4613,13 +4844,9 @@ ${sourceText}`;
             zikaBoardPort = port1;
             port1.onmessage = ({ data }) => {
                 if (port1 !== zikaBoardPort || data?.type !== 'retained-board' || !Array.isArray(data.entries)) return;
-                window.__zikaRetainedBoardEntries = data.entries.slice(0, 200).map(item => ({
-                    hanzi: String(item?.hanzi || '').trim().slice(0, 500),
-                    pinyin: String(item?.pinyin || '').trim().slice(0, 1000),
-                    translation: String(item?.translation || '').trim().slice(0, 2000)
-                })).filter(item => item.hanzi);
+                updateZikaRetainedEntries(data.entries);
             };
-            zikaFrame.contentWindow.postMessage({ type: 'jwb-zika-board-v1' }, zikaOrigin, [port2]);
+            zikaFrame.contentWindow.postMessage({ type: 'jwb-zika-board-v1' }, getZikaTargetOrigin(), [port2]);
         }
 
         function zikaAiStatus() {
@@ -4685,7 +4912,7 @@ ${sourceText}`;
                     inFlight.delete(id);
                 }
             };
-            zikaFrame.contentWindow.postMessage({ type: 'jwb-zika-ai-v1', ...zikaAiStatus() }, zikaOrigin, [port2]);
+            zikaFrame.contentWindow.postMessage({ type: 'jwb-zika-ai-v1', ...zikaAiStatus() }, getZikaTargetOrigin(), [port2]);
             connectZikaBoard();
         }
 

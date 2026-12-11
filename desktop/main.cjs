@@ -44,17 +44,28 @@ function createWindow(whiteboardSession, show = true) {
 }
 
 async function runSmokeTest(window) {
+  // Exercise the remembered-login path in the test's in-memory session.
+  await window.webContents.executeJavaScript("localStorage.setItem('teacher_whiteboard_auth', 'true')");
+  await window.loadURL(startUrl);
   const result = await window.webContents.executeJavaScript(`
     Promise.all([
       fetch('./A1A2.json').then(response => response.ok),
       fetch('./jwb-document-export.js').then(response => response.ok)
     ]).then(([vocabulary, exportScript]) => {
       localStorage.setItem('jwb-smoke-test', 'session-only');
+      const zikaButton = document.querySelector('#btnOpenZika');
+      const zikaModal = document.querySelector('#zikaModal');
+      const zikaFrame = document.querySelector('#zikaFrame');
+      zikaButton?.click();
+      const zikaOpened = zikaModal?.classList.contains('flex') && !zikaModal.classList.contains('hidden');
+      window.closeZikaModal?.();
+      const zikaClosed = zikaModal?.classList.contains('hidden');
       return vocabulary && exportScript && Boolean(document.querySelector('#authOverlay'))
-        && localStorage.getItem('jwb-smoke-test') === 'session-only';
+        && localStorage.getItem('jwb-smoke-test') === 'session-only'
+        && zikaOpened && zikaClosed && zikaFrame?.src === 'https://chaulede.github.io/ZIKA/';
     })
   `);
-  if (!result) throw new Error('Whiteboard assets or session storage failed');
+  if (!result) throw new Error('Whiteboard assets, session storage, or ZIKA integration check failed');
 }
 
 app.whenReady().then(async () => {

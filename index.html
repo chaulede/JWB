@@ -824,7 +824,7 @@ ${contentHtml}
                 <button id="btnBold" class="toolbar-btn font-bold" style="font-family: serif;">B</button>
                  <button id="btnFormatPainter" class="toolbar-btn bg-yellow-50 text-yellow-700 border-yellow-200 font-bold" title="先选中有样式的文字，点击后再选目标文字">🖌️ 格式刷</button>
                 <div class="font-color-picker inline-flex items-center gap-1 bg-slate-100 border border-slate-300 rounded-lg px-2 py-1" id="fontColorPickerWrap" title="字体颜色">
-                    <button type="button" id="btnFontColor" class="font-color-btn" style="color:#ef4444" data-color="#ef4444" title="点击打开调色板选择字体颜色"><span class="fc-letter">A</span><span class="fc-arrow">▾</span></button>
+                    <button type="button" id="btnFontColor" class="font-color-btn" style="color:#ef4444" data-color="#ef4444" title="点击 A 应用当前颜色，点击箭头打开调色板"><span class="fc-letter">A</span><span class="fc-arrow">▾</span></button>
                     <button type="button" id="btnClearFontColor" class="toolbar-btn font-bold" title="恢复选中文字的默认颜色">A</button>
                     <div id="fontColorPopover" class="font-color-popover hidden" role="dialog" aria-label="字体颜色调色板">
                         <div class="font-color-grid" id="fontColorGrid"></div>
@@ -3161,7 +3161,7 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             fontColorButton.dataset.color = color;
             fontColorButton.style.color = color;
             fontColorCustomInput.value = color;
-            fontColorButton.title = name ? `字体颜色：${name}（点击打开调色板）` : '点击打开调色板选择字体颜色';
+            fontColorButton.title = name ? `当前字体颜色：${name}（点击 A 应用，点击箭头选色）` : '点击 A 应用当前颜色，点击箭头打开调色板';
             fontColorGrid.querySelectorAll('.font-color-swatch').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.color.toLowerCase() === color.toLowerCase());
             });
@@ -3191,7 +3191,13 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
         });
         fontColorButton.addEventListener('click', (e) => {
             e.stopPropagation();
-            fontColorPopover.classList.toggle('hidden');
+            if (e.target.closest('.fc-arrow')) {
+                fontColorPopover.classList.toggle('hidden');
+                return;
+            }
+            // 点击 A 直接重复使用最近选中的颜色，箭头仍用于打开调色板。
+            applyTextColor(fontColorButton.dataset.color || '#ef4444');
+            fontColorPopover.classList.add('hidden');
         });
         fontColorCustomInput.addEventListener('mousedown', saveSelectionForColor);
         fontColorCustomInput.addEventListener('input', (e) => {

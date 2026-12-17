@@ -1905,6 +1905,51 @@ ${contentHtml}
         whiteboard.addEventListener('pointerup',function(){if(movingPptObjects.length)saveHistoryImmediate();movingPptObjects=[];pptObjectDragStart=null;});
         whiteboard.addEventListener('pointercancel',function(){movingPptObjects=[];pptObjectDragStart=null;});
 
+        // 复制到 Word 时，将注音转成普通可编辑文字，避免 Word 将 HTML ruby 误判为极大拼音/极小汉字。
+        whiteboard.addEventListener('copy', function(e) {
+            const sel = window.getSelection();
+            if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+            const range = sel.getRangeAt(0);
+            if (!whiteboard.contains(range.commonAncestorContainer)) return;
+
+            const copyRoot = document.createElement('div');
+            copyRoot.appendChild(range.cloneContents());
+
+            copyRoot.querySelectorAll('.pinyin-inline-table').forEach(table => {
+                const chars = Array.from(table.querySelectorAll('td')).map(td => {
+                    const base = td.querySelector('.py-bottom')?.textContent?.trim() || '';
+                    const pinyin = td.querySelector('.py-top')?.textContent?.trim() || '';
+                    return base ? base + (pinyin ? '（' + pinyin + '）' : '') : '';
+                }).join('');
+                table.replaceWith(document.createTextNode(chars || table.textContent || ''));
+            });
+            copyRoot.querySelectorAll('ruby').forEach(ruby => {
+                const pinyin = ruby.querySelector('rt')?.textContent?.trim() || '';
+                const base = Array.from(ruby.childNodes)
+                    .filter(node => !(node.nodeType === Node.ELEMENT_NODE && node.tagName.toLowerCase() === 'rt'))
+                    .map(node => node.textContent || '')
+                    .join('');
+                ruby.replaceWith(document.createTextNode(base + (pinyin ? '（' + pinyin + '）' : '')));
+            });
+            copyRoot.querySelectorAll('.english-line').forEach(line => {
+                Object.assign(line.style, {
+                    display: 'block',
+                    color: '#64748b',
+                    fontSize: '0.9em',
+                    fontStyle: 'italic',
+                    margin: '6px 0 14px',
+                    paddingLeft: '8px',
+                    borderLeft: '2px solid #cbd5e1'
+                });
+            });
+
+            const plainText = copyRoot.innerText || copyRoot.textContent || '';
+            const html = '<html><body><!--StartFragment-->' + copyRoot.innerHTML + '<!--EndFragment--></body></html>';
+            e.clipboardData.setData('text/plain', plainText);
+            e.clipboardData.setData('text/html', html);
+            e.preventDefault();
+        });
+
         // 粘贴图片功能
         whiteboard.addEventListener('paste', function(e) {
             const items = (e.clipboardData || e.originalEvent.clipboardData).items;

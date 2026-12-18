@@ -3090,30 +3090,124 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
         });
 
         let formatPainterStyle = null;
+        let formatPainterSourceRange = null;
+        let formatPainterMultiUse = false;
         const formatPainterButton = document.getElementById('btnFormatPainter');
-        formatPainterButton.addEventListener('mousedown', e => e.preventDefault());
-        formatPainterButton.addEventListener('click', () => {
+
+        function updateFormatPainterButton() {
+            const active = Boolean(formatPainterStyle);
+            formatPainterButton.classList.toggle('ring-2', active);
+            formatPainterButton.classList.toggle('ring-yellow-400', active);
+            formatPainterButton.setAttribute('aria-pressed', active ? 'true' : 'false');
+            formatPainterButton.title = active
+                ? (formatPainterMultiUse
+                    ? '格式刷已开启，可连续选中文字应用格式；按 Esc 或再次点击关闭'
+                    : '格式刷已取样，请拖选目标文字应用；按 Esc 关闭')
+                : '先选中有样式的文字，再点击格式刷';
+        }
+
+        function cancelFormatPainter() {
+            formatPainterStyle = null;
+            formatPainterSourceRange = null;
+            formatPainterMultiUse = false;
+            updateFormatPainterButton();
+        }
+
+        function sampleFormatPainterStyle() {
             const sel = window.getSelection();
-            if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !whiteboard.contains(sel.anchorNode)) {
-                alert('请先选中一段已有格式的文字，再点击格式刷。'); return;
+            if (!sel || !sel.rangeCount || sel.isCollapsed || !whiteboard.contains(sel.anchorNode)) {
+                alert('请先选中一段已有格式的文字，再点击格式刷。');
+                return false;
             }
-            const source = sel.anchorNode.nodeType === Node.ELEMENT_NODE ? sel.anchorNode : sel.anchorNode.parentElement;
-            const style = window.getComputedStyle(source);
-            formatPainterStyle = {fontWeight:style.fontWeight,fontStyle:style.fontStyle,textDecoration:style.textDecoration,color:style.color,backgroundColor:style.backgroundColor,fontSize:style.fontSize,fontFamily:style.fontFamily};
-            formatPainterButton.classList.add('ring-2','ring-yellow-400');
-            formatPainterButton.title = '格式已取样，请选中目标文字应用；再次点击可重新取样';
+            const range = sel.getRangeAt(0);
+            const startNode = range.startContainer;
+            const source = startNode.nodeType === Node.ELEMENT_NODE ? startNode : startNode.parentElement;
+            if (!source || !whiteboard.contains(source)) return false;
+
+            const computed = window.getComputedStyle(source);
+            formatPainterStyle = {
+                fontWeight: computed.fontWeight,
+                fontStyle: computed.fontStyle,
+                textDecoration: computed.textDecoration,
+                textDecorationColor: computed.textDecorationColor,
+                color: computed.color,
+                backgroundColor: computed.backgroundColor,
+                fontSize: computed.fontSize,
+                fontFamily: computed.fontFamily,
+                letterSpacing: computed.letterSpacing
+            };
+            formatPainterSourceRange = range.cloneRange();
+            updateFormatPainterButton();
+            return true;
+        }
+
+        function isFormatPainterSourceSelection(range) {
+            if (!formatPainterSourceRange) return false;
+            try {
+                return range.compareBoundaryPoints(Range.START_TO_START, formatPainterSourceRange) === 0
+                    && range.compareBoundaryPoints(Range.END_TO_END, formatPainterSourceRange) === 0;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        function applyFormatPainterToSelection(range) {
+            const fragment = range.extractContents();
+            const span = document.createElement('span');
+            Object.assign(span.style, formatPainterStyle);
+            span.appendChild(fragment);
+            range.insertNode(span);
+
+            const sel = window.getSelection();
+            if (sel) {
+                sel.removeAllRanges();
+                const appliedRange = document.createRange();
+                appliedRange.selectNodeContents(span);
+                sel.addRange(appliedRange);
+            }
+            saveHistoryImmediate();
+            setTimeout(resizeCanvas, 100);
+        }
+
+        formatPainterButton.addEventListener('mousedown', e => e.preventDefault());
+        formatPainterButton.addEventListener('click', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (formatPainterStyle) {
+                if (e.detail >= 2) {
+                    formatPainterMultiUse = true;
+                    updateFormatPainterButton();
+                } else {
+                    cancelFormatPainter();
+                }
+                return;
+            }
+            if (sampleFormatPainterStyle()) {
+                formatPainterMultiUse = e.detail >= 2;
+                updateFormatPainterButton();
+            }
         });
-        document.addEventListener('mouseup', () => {
-            if (!formatPainterStyle) return;
+
+        document.addEventListener('mouseup', e => {
+            if (!formatPainterStyle || !whiteboard.contains(e.target)) return;
             setTimeout(() => {
+                if (!formatPainterStyle) return;
                 const sel = window.getSelection();
-                if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !whiteboard.contains(sel.anchorNode)) return;
+                if (!sel || !sel.rangeCount || sel.isCollapsed || !whiteboard.contains(sel.anchorNode)) return;
                 const range = sel.getRangeAt(0);
-                const span = document.createElement('span');
-                Object.assign(span.style, formatPainterStyle);
-                try { span.appendChild(range.extractContents()); range.insertNode(span); sel.removeAllRanges(); const nr=document.createRange(); nr.selectNodeContents(span); sel.addRange(nr); saveHistoryImmediate(); } catch (error) { console.warn('格式刷应用失败', error); }
-                formatPainterStyle = null; formatPainterButton.classList.remove('ring-2','ring-yellow-400'); formatPainterButton.title = '先选中有样式的文字，点击后再选目标文字';
+                if (isFormatPainterSourceSelection(range)) return;
+
+                try {
+                    applyFormatPainterToSelection(range);
+                    if (!formatPainterMultiUse) cancelFormatPainter();
+                } catch (error) {
+                    console.warn('格式刷应用失败', error);
+                }
             }, 0);
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && formatPainterStyle) cancelFormatPainter();
         });
         function applyTextColor(color) {
             const sel = window.getSelection();

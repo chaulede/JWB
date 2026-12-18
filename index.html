@@ -3102,9 +3102,9 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             formatPainterButton.setAttribute('aria-pressed', active ? 'true' : 'false');
             formatPainterButton.title = active
                 ? (formatPainterMultiUse
-                    ? '格式刷已开启，可连续选中文字应用格式；按 Esc 或再次点击关闭'
-                    : '格式刷已取样，请拖选目标文字应用；按 Esc 关闭')
-                : '先选中有样式的文字，再点击格式刷';
+                    ? (formatPainterPinyin ? '格式刷已开启，可连续复制样式并自动加拼音；按 Esc 或再次点击关闭' : '格式刷已开启，可连续复制文字样式；按 Esc 或再次点击关闭')
+                    : (formatPainterPinyin ? '已取样样式和拼音，请拖选目标文字；按 Esc 关闭' : '已取样文字样式，请拖选目标文字；按 Esc 关闭'))
+                : '选中带有所需样式或拼音的文字，再点击格式刷';
         }
 
         function cancelFormatPainter() {

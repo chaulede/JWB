@@ -3092,6 +3092,7 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
         let formatPainterStyle = null;
         let formatPainterSourceRange = null;
         let formatPainterMultiUse = false;
+        let formatPainterPinyin = false;
         const formatPainterButton = document.getElementById('btnFormatPainter');
 
         function updateFormatPainterButton() {
@@ -3110,6 +3111,7 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             formatPainterStyle = null;
             formatPainterSourceRange = null;
             formatPainterMultiUse = false;
+            formatPainterPinyin = false;
             updateFormatPainterButton();
         }
 
@@ -3120,6 +3122,8 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
                 return false;
             }
             const range = sel.getRangeAt(0);
+            const sourceFragment = range.cloneContents();
+            formatPainterPinyin = Boolean(sourceFragment.querySelector('ruby, .pinyin-inline-table'));
             const startNode = range.startContainer;
             const source = startNode.nodeType === Node.ELEMENT_NODE ? startNode : startNode.parentElement;
             if (!source || !whiteboard.contains(source)) return false;
@@ -3157,6 +3161,11 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             Object.assign(span.style, formatPainterStyle);
             span.appendChild(fragment);
             range.insertNode(span);
+            if (formatPainterPinyin) {
+                const pinyinRange = document.createRange();
+                pinyinRange.selectNodeContents(span);
+                convertRangeToPinyin(pinyinRange);
+            }
 
             const sel = window.getSelection();
             if (sel) {

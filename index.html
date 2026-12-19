@@ -3129,16 +3129,21 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             if (!source || !whiteboard.contains(source)) return false;
 
             const computed = window.getComputedStyle(source);
+            const coreVocab = source.closest('.core-vocab');
+            const coreVocabStyle = coreVocab ? window.getComputedStyle(coreVocab) : null;
             formatPainterStyle = {
                 fontWeight: computed.fontWeight,
                 fontStyle: computed.fontStyle,
-                textDecoration: computed.textDecoration,
+                textDecorationLine: computed.textDecorationLine,
+                textDecorationStyle: computed.textDecorationStyle,
                 textDecorationColor: computed.textDecorationColor,
                 color: computed.color,
                 backgroundColor: computed.backgroundColor,
                 fontSize: computed.fontSize,
                 fontFamily: computed.fontFamily,
-                letterSpacing: computed.letterSpacing
+                letterSpacing: computed.letterSpacing,
+                borderBottom: coreVocabStyle ? coreVocabStyle.borderBottom : 'none',
+                paddingBottom: coreVocabStyle ? coreVocabStyle.paddingBottom : '0px'
             };
             formatPainterSourceRange = range.cloneRange();
             updateFormatPainterButton();

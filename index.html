@@ -3124,8 +3124,21 @@ document.getElementById('docFileUpload').addEventListener('change', async functi
             const range = sel.getRangeAt(0);
             const sourceFragment = range.cloneContents();
             formatPainterPinyin = Boolean(sourceFragment.querySelector('ruby, .pinyin-inline-table'));
-            const startNode = range.startContainer;
-            const source = startNode.nodeType === Node.ELEMENT_NODE ? startNode : startNode.parentElement;
+            const textWalker = document.createTreeWalker(whiteboard, NodeFilter.SHOW_TEXT);
+            let source = null;
+            while (textWalker.nextNode()) {
+                const textNode = textWalker.currentNode;
+                const visibleText = (textNode.nodeValue || '').replace(/[\u200B\uFEFF]/g, '');
+                if (!/\S/.test(visibleText)) continue;
+                try {
+                    if (range.intersectsNode(textNode)) {
+                        source = textNode.parentElement;
+                        break;
+                    }
+                } catch (error) {
+                    // Ignore detached or otherwise non-intersecting text nodes.
+                }
+            }
             if (!source || !whiteboard.contains(source)) return false;
 
             const computed = window.getComputedStyle(source);
